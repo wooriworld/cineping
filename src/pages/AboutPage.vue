@@ -7,7 +7,7 @@
       </div>
       <h1 class="about-hero-title">cineping</h1>
       <p class="about-hero-tagline">
-        Find movies by English title & check English subtitles instantly.<br />
+        Find movies & check English subtitles instantly.<br />
         Get notified when new showtimes open - don't miss your booking window.
       </p>
     </div>
@@ -21,12 +21,10 @@
           major multiplex chains (CGV, Lotte Cinema, Megabox) and indie/arthouse venues (KOFA
           Cinematheque, Emu Cinema) — all in one place.<br /><br />
           Korean cinema booking sites are built around Korean, making it hard for foreigners to find
-          <strong>Korean cinema English subtitles</strong> showtimes or search by English movie
-          title. cineping removes that barrier so international audiences can easily access Korean
-          theater culture.<br /><br />
+          <strong>Korean cinema English subtitles</strong> showtimes. cineping removes that barrier
+          so international audiences can easily access Korean theater culture.<br /><br />
           Newly added movies are marked <strong>NEW</strong>, updated schedules are marked
-          <strong>UPDATE</strong>, and English-subtitled screenings are tagged <strong>ENG</strong>
-          — filterable in one click.
+          <strong>UPDATE</strong>, and English-subtitled screenings are tagged <strong>ENG</strong>.
         </p>
       </div>
     </div>
@@ -41,23 +39,11 @@
               <q-icon name="translate" size="20px" color="deep-purple" />
             </div>
             <div class="about-feature-text">
-              <p class="about-feature-name">English Subtitle Filter (ENG)</p>
+              <p class="about-feature-name">English Subtitle Badge (ENG)</p>
               <p class="about-feature-desc">
-                Filter for <strong>indie films Seoul English subs</strong> and
+                Spot <strong>indie films Seoul English subs</strong> and
                 <strong>arthouse cinema Seoul English subtitles</strong> at KOFA Cinematheque, Emu
                 Cinema, and all three multiplex chains in a single view.
-              </p>
-            </div>
-          </div>
-          <div class="about-feature-item">
-            <div class="about-feature-icon-wrap">
-              <q-icon name="search" size="20px" color="deep-purple" />
-            </div>
-            <div class="about-feature-text">
-              <p class="about-feature-name">Search by English or Korean Title</p>
-              <p class="about-feature-desc">
-                Search movies by their original English title or Korean title simultaneously — no
-                need to know the Korean translation.
               </p>
             </div>
           </div>

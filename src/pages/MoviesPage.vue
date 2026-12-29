@@ -4,8 +4,6 @@
       {{ store.error }}
     </q-banner>
 
-    <MoviesPageFilter />
-
     <!-- 로딩 -->
     <div v-if="store.loading" class="movies-loading">
       <q-spinner size="40px" color="deep-purple" />
@@ -13,9 +11,9 @@
 
     <!-- 영화 그리드 -->
     <template v-else>
-      <div v-if="filteredMovies.length > 0" class="movie-grid">
+      <div v-if="visibleMovies.length > 0" class="movie-grid">
         <div
-          v-for="movie in filteredMovies"
+          v-for="movie in visibleMovies"
           :key="movie.id"
           class="movie-card"
           @click="openScheduleDialog(movie)"
@@ -63,9 +61,7 @@
 
       <!-- 빈 상태 -->
       <div v-else class="movies-empty">
-        <p>
-          {{ searchTitle ? '검색 결과가 없습니다.' : '필터 조건에 맞는 영화가 없습니다.' }}
-        </p>
+        <p>표시할 영화가 없습니다.</p>
       </div>
     </template>
 
@@ -98,11 +94,7 @@
             class="movies-dialog-poster q-mr-sm"
           />
           <div class="movies-dialog-title-wrap">
-            <a
-              href="#"
-              class="text-h6 movies-dialog-title"
-              @click.prevent="openNaverMovieSearch"
-            >
+            <a href="#" class="text-h6 movies-dialog-title" @click.prevent="openNaverMovieSearch">
               {{ scheduleDialogMovie?.title }}
             </a>
             <a
@@ -163,8 +155,6 @@ import type { Movie, Schedule } from 'src/types';
 import DateSelector from 'src/components/DateSelector.vue';
 import TheaterFilter, { type SortType } from 'src/components/TheaterFilter.vue';
 import ScheduleList from 'src/components/ScheduleList.vue';
-import MoviesPageFilter from 'src/components/MoviesPageFilter.vue';
-import { useMoviesFilter } from 'src/composables/useMoviesFilter';
 import { resolveUrlToken } from 'src/services/urlTokenService';
 import { trackEvent } from 'src/composables/useAnalytics';
 import { openLetterboxdSearchByEnglishTitle } from 'src/composables/useLetterboxdSearch';
@@ -220,8 +210,6 @@ useMeta({
 });
 const schedulesStore = useSchedulesStore();
 
-const { searchTitle, filterShowNew, filterShowUpdate, filterShowEng } = useMoviesFilter();
-
 const today = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 // ?t= 토큰으로 조회한 sourceIds
@@ -236,7 +224,7 @@ function isMovieUpdate(m: Movie): boolean {
   return schedulesStore.newScheduleMovieIds.has(m.id) && (m.createdAt ?? '').slice(0, 10) < today;
 }
 
-const filteredMovies = computed(() => {
+const visibleMovies = computed(() => {
   const counts = schedulesStore.scheduleCounts;
 
   // ?t= 토큰 우선, 없으면 ?id= (하위 호환)
@@ -250,31 +238,14 @@ const filteredMovies = computed(() => {
             .filter(Boolean)
         : [];
 
-  const q = (searchTitle.value ?? '').trim();
-
   let base = store.movies.filter((m) => (counts[m.id] ?? 0) > 0);
 
   if (idFilter.length > 0) {
     const idSet = new Set(idFilter);
     base = base.filter((m) => idSet.has(m.sourceId));
-  } else {
-    base = base.filter(
-      (m) =>
-        !q || m.title.includes(q) || (m.englishTitle ?? '').toLowerCase().includes(q.toLowerCase()),
-    );
   }
 
-  const filtered =
-    !filterShowNew.value && !filterShowUpdate.value && !filterShowEng.value
-      ? base
-      : base.filter(
-          (m) =>
-            (filterShowNew.value && isMovieNew(m)) ||
-            (filterShowUpdate.value && isMovieUpdate(m)) ||
-            (filterShowEng.value && schedulesStore.engScheduleMovieIds.has(m.id)),
-        );
-
-  return filtered.sort((a, b) => {
+  return base.sort((a, b) => {
     const aNew = isMovieNew(a) ? 0 : 1;
     const bNew = isMovieNew(b) ? 0 : 1;
     if (aNew !== bNew) return aNew - bNew;
@@ -411,16 +382,6 @@ watch(scheduleDialogHallType, (val) => {
     movie_title: scheduleDialogMovie.value?.title ?? '',
     hall_type: val,
   });
-});
-
-let searchTimer: ReturnType<typeof setTimeout> | null = null;
-watch(searchTitle, (val) => {
-  if (searchTimer) clearTimeout(searchTimer);
-  const q = (val ?? '').trim();
-  if (!q) return;
-  searchTimer = setTimeout(() => {
-    trackEvent('search', { search_term: q });
-  }, 1000);
 });
 
 function openNaverMovieSearch() {

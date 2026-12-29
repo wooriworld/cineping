@@ -19,41 +19,6 @@
 /* 헤더 스페이서 */
 .header-spacer {
   flex: 1 1 auto;
-  transition: flex-grow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.header-spacer--collapsed {
-  flex-grow: 0;
-  flex-basis: 0;
-}
-
-/* 헤더 검색 */
-.header-search-wrap {
-  max-width: 0;
-  overflow: hidden;
-  opacity: 0;
-  flex-shrink: 0;
-  transition:
-    max-width 0.32s cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 0.25s ease;
-  pointer-events: none;
-}
-.header-search-wrap--open {
-  max-width: 9999px;
-  opacity: 1;
-  flex: 1 1 auto;
-  pointer-events: auto;
-}
-
-.header-search-input {
-  width: 100%;
-}
-
-.header-search-input.q-field--outlined.q-field--focused .q-field__control {
-  border-color: #7c3aed !important;
-}
-
-.header-search-input.q-field--outlined.q-field--focused .q-field__control::after {
-  border-color: #7c3aed !important;
 }
 
 /* cineping 로고 */
@@ -68,15 +33,7 @@
   overflow: hidden;
   white-space: nowrap;
   flex-shrink: 0;
-  transition:
-    opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-    max-width 0.32s cubic-bezier(0.4, 0, 0.2, 1);
-  max-width: 300px;
-}
-.cineping-logo--collapsed {
-  opacity: 0;
-  max-width: 0;
-  pointer-events: none;
+  transition: opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .cineping-logo-icon {
@@ -100,60 +57,4 @@
 
 .cineping-logo:hover {
   opacity: 0.85;
-}
-
-/* ===========================
-   구독 버튼 & 팝업
-=========================== */
-
-.subscribe-btn {
-  color: #5b21b6;
-}
-
-.subscribe-dialog-card {
-  width: 320px;
-  border-radius: 16px;
-}
-
-.subscribe-dialog-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: 0;
-}
-
-.subscribe-dialog-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  font-weight: 700;
-  color: #1e1b4b;
-}
-
-.subscribe-dialog-telegram-icon {
-  color: #229ed9;
-}
-
-.subscribe-dialog-body {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding-top: 8px;
-  padding-bottom: 24px;
-}
-
-.subscribe-dialog-desc {
-  font-size: 13px;
-  color: #64748b;
-  text-align: center;
-  line-height: 1.6;
-  margin: 0;
-}
-
-.subscribe-qr-img {
-  width: 220px;
-  border-radius: 12px;
-  cursor: pointer;
 }

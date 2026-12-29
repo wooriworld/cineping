@@ -106,7 +106,7 @@ Showtime Updates (N)
 
 | 페이지    | 경로     | 설명                                                 |
 | --------- | -------- | ---------------------------------------------------- |
-| 영화 목록 | `/`      | 현재 상영 영화 조회 / 검색 / 배지 필터 / 스케줄 팝업 |
+| 영화 목록 | `/`      | 현재 상영 영화 조회 / 스케줄 팝업                    |
 | 어드민    | `/admin` | 영화 수집, 전체·개별 스케줄 수집, 영화 삭제          |
 
 #### 주요 UI 컴포넌트
@@ -114,8 +114,7 @@ Showtime Updates (N)
 **① 영화 목록 (MoviesPage)**
 
 - 현재 상영 중인 영화를 그리드 카드로 표시
-- 제목·영문명 통합 검색
-- NEW / UPDATE / ENG 배지 필터
+- NEW / UPDATE / ENG 배지 표시
 - 영화 카드 클릭 시 스케줄 상세 팝업
 - 팝업 상단 한글 제목 클릭 시 네이버 검색, 영어 제목 클릭 시 Letterboxd 검색 결과를 새 창으로 열기
 
@@ -400,8 +399,6 @@ Showtime Updates (N)
 | `schedule_date_select`  | 스케줄 팝업 내 날짜 탭 클릭 | `movie_title`, `date`                                               |
 | `schedule_chain_filter` | 극장 체인 필터 변경         | `movie_title`, `chain`                                              |
 | `schedule_hall_filter`  | 상영관 타입 필터 변경       | `movie_title`, `hall_type`                                          |
-| `search`                | 검색창 입력 (1초 debounce)  | `search_term`                                                       |
-| `filter_apply`          | 배지 필터 Apply             | `filter_new`, `filter_update`, `filter_eng`                         |
 | `shared_link_access`    | `?t=` 토큰 URL로 진입       | —                                                                   |
 
 > 팝업 최초 자동 날짜 선택은 수집 제외 — 사용자가 직접 클릭한 경우만 수집
