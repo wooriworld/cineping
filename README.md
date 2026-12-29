@@ -10,7 +10,7 @@
 
 ### 1.1 서비스 소개
 
-영화 상영 스케줄을 자동 수집하여 변경사항이 생겼을 때 알림을 발송하는 서비스. 웹에서는 통합 스케줄을 한눈에 조회할 수 있다.
+영화 상영 스케줄을 자동 수집하여 웹에서 통합 스케줄을 한눈에 조회할 수 있는 서비스.
 
 특히 **한국에 거주하는 외국인 사용자**가 영어 자막 상영 정보를 쉽게 찾고, 영어 영화 제목으로 검색하여 한국 극장 개봉 영화에 쉽게 접근할 수 있도록 하는 것을 핵심 방향성으로 삼는다.
 
@@ -70,37 +70,7 @@
 - 예매 링크
 - 마지막 수집 시각 (KST)
 
-### 2.2 알림 시스템 (텔레그램)
-
-**알림 트리거 조건 (스크래핑 후 직전 스냅샷과 diff 비교)**
-
-- 새로운 영화가 추가된 경우
-- 기존 영화에 새로운 상영 회차가 추가된 경우 (단, 당일 신규 등록 영화는 제외)
-
-**알림 메시지 형식**
-
-```
-🔥🔥 Movie Update Alert
-
-New Movies (N)
-🎬 [ 영화제목1 ]
-🎬 [ 영화제목2 ]
-🎬 [ 영화제목3 ]
-... and N more
-
-Showtime Updates (N)
-🎬 [ 영화제목1 ]
-🎬 [ 영화제목2 ]
-... and N more
-
-🔗 View Details
-{서비스 URL}?t={token}
-```
-
-> - 신규 영화만 있거나 스케줄 업데이트만 있는 경우 해당 섹션만 포함
-> - 바로가기 URL에는 8자리 랜덤 토큰(`url_tokens` 테이블 저장)을 사용해 관련 영화 목록을 필터링하여 표시
-
-### 2.3 웹 서비스 (Vue.js)
+### 2.2 웹 서비스 (Vue.js)
 
 #### 페이지 구성
 
@@ -154,11 +124,10 @@ Showtime Updates (N)
 │  │        KST 18:00)   │   │  (Node.js)         │   │
 │  └─────────────────────┘   └─────────┬──────────┘   │
 │                                       │ 변경 감지    │
-│                           ┌───────────┴──────────┐   │
-│                           ▼                      ▼   │
-│                     Supabase              Telegram Bot│
-│                   (PostgreSQL)            (알림 발송) │
-│                   (영화·스케줄 저장)                  │
+│                                       ▼              │
+│                                   Supabase           │
+│                                 (PostgreSQL)         │
+│                               (영화·스케줄 저장)     │
 │                                                       │
 │   main 브랜치 배포 시 최신 scraper/ 코드로 cron 실행   │
 └──────────────────────────────────────────────────────┘
@@ -211,7 +180,6 @@ Showtime Updates (N)
 | 스크래핑     | 네이버·KOFA: HTTP 직접 호출 + cheerio / 에무시네마: Gemini Vision API `gemini-2.5-flash` (OCR) + Supabase 이미지 해시 캐시 |
 | 스케줄러     | crontab (Oracle Cloud Always Free VM)                                                                                      |
 | 데이터베이스 | Supabase (PostgreSQL)                                                                                                      |
-| 알림         | Telegram Bot API                                                                                                           |
 | 배포         | Oracle Cloud Always Free VM (scraper/, main 브랜치 배포 시 반영), GitHub Actions → GitHub Pages (웹앱)                     |
 
 ---
@@ -269,24 +237,6 @@ Showtime Updates (N)
 
 ---
 
-### `url_tokens` 테이블
-
-```json
-{
-  "id": "uuid",
-  "token": "aB3xYz9K",
-  "ids": ["244329", "198432"],
-  "created_at": "2026-03-26T09:00:00+09:00"
-}
-```
-
-> 필드 설명
->
-> - token: 8자리 랜덤 문자열 — Telegram 바로가기 URL 쿼리 파라미터(`?t=`)로 사용
-> - ids: 해당 알림에 포함된 sourceId 배열 — 웹앱에서 해당 영화만 필터링하여 표시
-
----
-
 ### `emucine_image_cache` 테이블
 
 ```json
@@ -339,13 +289,6 @@ Showtime Updates (N)
    → Eng 자막 스케줄만 필터링 → diff 후 저장
    → hasEnglishSubtitle = true 플래그
    (실패 시 해당 수집만 건너뜀, 전체 배치 중단 없음)
-        │
-    ┌───┴───┐
- 변경 있음   변경 없음
-    │
-7. url_tokens 테이블에 토큰 생성 (sourceId 배열 저장)
-        │
-8. Telegram 통합 알림 발송
 ```
 
 ---
@@ -367,12 +310,11 @@ Showtime Updates (N)
 
 | 리스크                             | 대응 방안                                                                                                                                                          |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 네이버 API 스펙 변경으로 수집 중단 | 파서 모듈 분리 (`naverMovieApiParser`, `naverScheduleApiParser`), 에러 발생 시 해당 파서만 실패 처리 후 텔레그램 알림 발송                                         |
+| 네이버 API 스펙 변경으로 수집 중단 | 파서 모듈 분리 (`naverMovieApiParser`, `naverScheduleApiParser`), 에러 발생 시 해당 파서만 실패 처리                                         |
 | KOFA / 에무시네마 파서 오류        | 소스별 독립 try/catch 처리, 실패 시 해당 수집만 건너뛰고 나머지 배치 정상 진행                                                                                     |
 | Gemini Vision API 장애·할당량 초과 | 이미지 SHA-256 해시 기반 Supabase 캐시(`emucine_image_cache`)로 동일 이미지 재배치 시 Gemini 호출 생략 — API 사용량 대폭 감소. 장애 시 개별 처리 후 배치 계속 진행 |
 | 에무시네마 이미지 URL 패턴 변경    | 파일명 고정 참조 대신 `img[src^="/about/emuartspace/all/"]` 패턴으로 동적 탐색하여 파일명 변경에 무관                                                              |
 | Oracle Cloud Always Free VM 회수   | Always Free 유휴 인스턴스 회수 정책 대비 CPU·메모리 사용량 모니터링, 하루 2회 배치(`run-scrape.js`) 외 VM 상태 주기 점검                                           |
-| Telegram Bot API 속도 제한         | 영화별 스케줄 수집 간 1.5초 딜레이 적용, 알림은 수집 완료 후 1건으로 통합 발송                                                                                     |
 | Supabase 무료 티어 용량/요청 한도  | 스케줄 diff 방식으로 불필요한 INSERT 최소화, 사라진 스케줄 DELETE로 데이터 적재 방지                                                                               |
 | 스크래핑 차단 (IP 밴)              | 네이버 공개 API 직접 호출 방식으로 HTML 파싱 의존도 없음, Oracle Cloud VM 고정 공인 IP 사용                                                                        |
 | GitHub Actions 무료 한도 초과      | 프론트엔드 배포 전용으로만 사용 (push 시 1회, 1~2분 소요), 월 사용량 미미                                                                                          |
@@ -398,7 +340,6 @@ Showtime Updates (N)
 | `schedule_date_select`  | 스케줄 팝업 내 날짜 탭 클릭 | `movie_title`, `date`                                               |
 | `schedule_chain_filter` | 극장 체인 필터 변경         | `movie_title`, `chain`                                              |
 | `schedule_hall_filter`  | 상영관 타입 필터 변경       | `movie_title`, `hall_type`                                          |
-| `shared_link_access`    | `?t=` 토큰 URL로 진입       | —                                                                   |
 
 > 팝업 최초 자동 날짜 선택은 수집 제외 — 사용자가 직접 클릭한 경우만 수집
 
@@ -406,7 +347,7 @@ Showtime Updates (N)
 
 ## 10. 향후 확장 기능 (v2)
 
-- **사용자별 watchlist 알림** — 현재는 채널 전체 알림만 발송, 감시 영화 지정 후 개인별 텔레그램 알림
+- **사용자별 watchlist 알림** — 감시 영화 지정 후 개인별 텔레그램 알림
 - **특정 지역/지점 필터 알림** — 예: "강남 CGV만 알림" 조건 설정
 - **수집 주기 조정** — 현재 하루 2회 고정, 이벤트 기반(영화 개봉일 전후 집중 수집) 전환
 - **PWA 푸시 알림** 지원

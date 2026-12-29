@@ -5,7 +5,7 @@ const LOG = '[Naver 수집]';
 /**
  * 네이버 API로 현재 상영 영화를 수집해 Supabase에 저장한다.
  * @param {import('@supabase/supabase-js').SupabaseClient} supabase
- * @returns {{ added: number, skipped: number, total: number, addedTitles: string[], addedNaverMovieIds: string[] }}
+ * @returns {{ added: number, skipped: number, total: number }}
  */
 export async function runNaverScrape(supabase) {
   const start = Date.now();
@@ -21,7 +21,7 @@ export async function runNaverScrape(supabase) {
   console.log(`${LOG} 파싱 ${scraped.length}개`);
 
   if (scraped.length === 0) {
-    return { added: 0, skipped: 0, total: 0, addedTitles: [], addedNaverMovieIds: [] };
+    return { added: 0, skipped: 0, total: 0 };
   }
 
   const existingMap = new Map((existing ?? []).map((m) => [m.title, m]));
@@ -64,8 +64,6 @@ export async function runNaverScrape(supabase) {
 
   const added = toInsert.length;
   const skipped = scraped.length - toInsert.length;
-  const addedTitles = toInsert.map((m) => m.title);
-  const addedNaverMovieIds = toInsert.map((m) => m.sourceId).filter(Boolean);
 
   const elapsed = Date.now() - start;
   const m = Math.floor(elapsed / 60000);
@@ -73,5 +71,5 @@ export async function runNaverScrape(supabase) {
   console.log(`${LOG} 추가 ${added}개 / 스킵 ${skipped}개`);
   console.log(`${LOG} 소요 ${m}분 ${s}초`);
 
-  return { added, skipped, total: scraped.length, addedTitles, addedNaverMovieIds };
+  return { added, skipped, total: scraped.length };
 }

@@ -32,8 +32,6 @@ export async function runKofaScrape(supabase) {
   // ── 2. 영화 DB 저장 ──────────────────────────────────────────────
   let added = 0;
   let skipped = 0;
-  const addedTitles = [];
-  const addedNaverMovieIds = [];
 
   if (movies.length > 0) {
     const { data: existing, error: fetchErr } = await supabase.from('movies').select('id, title');
@@ -61,20 +59,17 @@ export async function runKofaScrape(supabase) {
 
     added = toInsert.length;
     skipped = movies.length - toInsert.length;
-    addedTitles.push(...toInsert.map((m) => m.title));
-    addedNaverMovieIds.push(...toInsert.map((m) => m.kofaId));
   }
 
   // ── 3. 스케줄 저장 ───────────────────────────────────────────────
   let schedulesAdded = 0;
   let schedulesDeleted = 0;
   const errors = [];
-  const updatedMovies = [];
 
   if (scraped.length > 0) {
     const { data: dbMovies, error: dbErr } = await supabase
       .from('movies')
-      .select('id, title, sourceId, createdAt');
+      .select('id, title');
     if (dbErr) throw new Error(dbErr.message);
 
     const movieByTitle = new Map((dbMovies ?? []).map((m) => [m.title, m]));
@@ -153,13 +148,6 @@ export async function runKofaScrape(supabase) {
 
         schedulesAdded += toAdd.length;
         schedulesDeleted += toDeleteIds.length;
-        // 오늘 이전에 등록된 기존 영화에 스케줄이 추가된 경우 업데이트 목록에 추가
-        if (toAdd.length > 0) {
-          const movieRow = movieById.get(movieId);
-          if (movieRow && (movieRow.createdAt ?? '').slice(0, 10) < todayStr) {
-            updatedMovies.push(movieRow);
-          }
-        }
       } catch (err) {
         const msg = `${movieTitle}: ${err.message}`;
         console.error(`  [KOFA 스케줄 오류] ${msg}`);
@@ -179,9 +167,6 @@ export async function runKofaScrape(supabase) {
     added,
     skipped,
     total: movies.length,
-    addedTitles,
-    addedNaverMovieIds,
-    updatedMovies,
     schedulesAdded,
     schedulesDeleted,
     errors,

@@ -98,7 +98,7 @@ export async function runEmucineScrape(supabase) {
   console.log(`${LOG} 대상 ${engSchedules.length}개`);
 
   if (engSchedules.length === 0) {
-    return { added: 0, skipped: 0, schedulesAdded: 0, addedTitles: [], addedSourceIds: [], errors };
+    return { added: 0, skipped: 0, schedulesAdded: 0, errors };
   }
 
   // ── 2. 영화 제목으로 DB 검색 + 7일치 스케줄 조회 ─────────────────
@@ -110,8 +110,6 @@ export async function runEmucineScrape(supabase) {
 
   let added = 0,
     skipped = 0;
-  const addedTitles = [];
-  const addedSourceIds = [];
   const titleMap = new Map(); // ocrTitle → dbTitle
   const movieIdMap = new Map(); // dbTitle → movieId
 
@@ -152,8 +150,6 @@ export async function runEmucineScrape(supabase) {
         .single();
       if (insErr) throw new Error(insErr.message);
       movieIdMap.set(title, inserted.id);
-      addedTitles.push(title);
-      addedSourceIds.push(sourceId);
       added++;
     }
   }
@@ -241,5 +237,5 @@ export async function runEmucineScrape(supabase) {
     `${LOG} 영화 추가 ${added}개 / 스킵 ${skipped}개 | 스케줄 추가 ${schedulesAdded}개 / 삭제 ${schedulesDeleted}개`,
   );
   console.log(`${LOG} 소요 ${m}분 ${s}초`);
-  return { added, skipped, schedulesAdded, schedulesDeleted, addedTitles, addedSourceIds, errors };
+  return { added, skipped, schedulesAdded, schedulesDeleted, errors };
 }

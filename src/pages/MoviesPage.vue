@@ -73,11 +73,6 @@
         </div>
         <span class="movies-footer-logo-text">cineping</span>
       </div>
-      <div class="movies-footer-links">
-        <router-link to="/about" class="movies-footer-link">About</router-link>
-        <span class="movies-footer-divider">·</span>
-        <a href="mailto:wooriworld82@gmail.com" class="movies-footer-link">Contact</a>
-      </div>
       <p class="movies-footer-copyright">© 2026 cineping. All rights reserved.</p>
     </div>
 
@@ -146,7 +141,6 @@
 
 <script setup lang="ts">
 import { computed, ref, watch, onMounted } from 'vue';
-import { useRoute } from 'vue-router';
 import { useMeta } from 'quasar';
 import { useMoviesStore } from 'src/stores/moviesStore';
 import { useSchedulesStore } from 'src/stores/schedulesStore';
@@ -154,11 +148,9 @@ import type { Movie, Schedule } from 'src/types';
 import DateSelector from 'src/components/DateSelector.vue';
 import TheaterFilter, { type SortType } from 'src/components/TheaterFilter.vue';
 import ScheduleList from 'src/components/ScheduleList.vue';
-import { resolveUrlToken } from 'src/services/urlTokenService';
 import { trackEvent } from 'src/composables/useAnalytics';
 import { openLetterboxdSearchByEnglishTitle } from 'src/composables/useLetterboxdSearch';
 
-const route = useRoute();
 const store = useMoviesStore();
 
 useMeta({
@@ -211,8 +203,6 @@ const schedulesStore = useSchedulesStore();
 
 const today = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-// ?t= 토큰으로 조회한 sourceIds
-const tokenIds = ref<string[]>([]);
 const nowTimeKST = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(11, 16);
 
 function isMovieNew(m: Movie): boolean {
@@ -226,25 +216,9 @@ function isMovieUpdate(m: Movie): boolean {
 const visibleMovies = computed(() => {
   const counts = schedulesStore.scheduleCounts;
 
-  // ?t= 토큰 우선, 없으면 ?id= (하위 호환)
-  const idParam = route.query.id;
-  const idFilter =
-    tokenIds.value.length > 0
-      ? tokenIds.value
-      : idParam
-        ? (Array.isArray(idParam) ? idParam : [idParam])
-            .flatMap((v) => (v ?? '').split(','))
-            .filter(Boolean)
-        : [];
+  const moviesWithSchedules = store.movies.filter((m) => (counts[m.id] ?? 0) > 0);
 
-  let base = store.movies.filter((m) => (counts[m.id] ?? 0) > 0);
-
-  if (idFilter.length > 0) {
-    const idSet = new Set(idFilter);
-    base = base.filter((m) => idSet.has(m.sourceId));
-  }
-
-  return base.sort((a, b) => {
+  return moviesWithSchedules.sort((a, b) => {
     const aNew = isMovieNew(a) ? 0 : 1;
     const bNew = isMovieNew(b) ? 0 : 1;
     if (aNew !== bNew) return aNew - bNew;
@@ -392,19 +366,6 @@ function openLetterboxdByEnglishTitle() {
   if (!englishTitle) return;
   openLetterboxdSearchByEnglishTitle(englishTitle);
 }
-
-watch(
-  () => route.query.t,
-  async (t) => {
-    if (t && typeof t === 'string') {
-      trackEvent('shared_link_access');
-      tokenIds.value = await resolveUrlToken(t);
-    } else {
-      tokenIds.value = [];
-    }
-  },
-  { immediate: true },
-);
 
 onMounted(() => {
   void store.fetchMovies();

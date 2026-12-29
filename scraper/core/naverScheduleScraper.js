@@ -11,7 +11,7 @@ const scheduleKey = (s) => `${s.date}_${s.theater}_${s.startTime}`;
  * 영화 목록의 스케줄을 수집해 Supabase에 저장한다 (diff 방식).
  * @param {import('@supabase/supabase-js').SupabaseClient} supabase
  * @param {Array} movies - movies 테이블 레코드 배열
- * @returns {{ schedulesAdded: number, errors: string[], updatedMovies: Array }}
+ * @returns {{ schedulesAdded: number, errors: string[] }}
  */
 export async function runNaverScheduleScrape(supabase, movies) {
   const start = Date.now();
@@ -22,7 +22,6 @@ export async function runNaverScheduleScrape(supabase, movies) {
   let schedulesUpdated = 0;
   let schedulesDeleted = 0;
   const errors = [];
-  const updatedMovies = [];
 
   async function processMovie(movie) {
     const movieStart = Date.now();
@@ -116,7 +115,6 @@ export async function runNaverScheduleScrape(supabase, movies) {
       schedulesAdded += toAdd.length;
       schedulesUpdated += toUpdate.length;
       schedulesDeleted += toDeleteIds.length;
-      if (toAdd.length > 0) updatedMovies.push(movie);
     } catch (err) {
       const elapsed = Date.now() - movieStart;
       const m = Math.floor(elapsed / 60000);
@@ -144,5 +142,5 @@ export async function runNaverScheduleScrape(supabase, movies) {
   );
   console.log(`${LOG} 소요: ${tm}분 ${ts}초`);
 
-  return { schedulesAdded, schedulesUpdated, schedulesDeleted, errors, updatedMovies };
+  return { schedulesAdded, schedulesUpdated, schedulesDeleted, errors };
 }

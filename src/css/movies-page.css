@@ -257,28 +257,6 @@
   background-clip: text;
 }
 
-.movies-footer-links {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.movies-footer-link {
-  font-size: 12px;
-  color: #9ca3af;
-  text-decoration: none;
-  transition: color 0.15s ease;
-}
-
-.movies-footer-link:hover {
-  color: #5b21b6;
-}
-
-.movies-footer-divider {
-  font-size: 12px;
-  color: #d1d5db;
-}
-
 .movies-footer-copyright {
   font-size: 11px;
   color: #d1d5db;
