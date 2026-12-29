@@ -1,31 +1,6 @@
 <template>
   <div class="theater-filter-section">
     <div class="theater-filter-inner">
-      <!-- 지역 드롭다운 (단일 선택) -->
-      <q-btn-dropdown
-        :label="regionLabel"
-        outline
-        dense
-        no-caps
-        menu-anchor="bottom left"
-        menu-self="top left"
-        class="region-dropdown"
-      >
-        <q-list dense>
-          <q-item
-            v-for="r in REGIONS"
-            :key="r.value"
-            v-close-popup
-            clickable
-            :active="regionModel === r.value"
-            active-class="chain-item-active"
-            @click="$emit('update:regionModel', r.value)"
-          >
-            <q-item-section>{{ r.label }}</q-item-section>
-          </q-item>
-        </q-list>
-      </q-btn-dropdown>
-
       <!-- 극장 체인 드롭다운 (단일 선택) -->
       <q-btn-dropdown
         :label="chainModel"
@@ -117,14 +92,6 @@
           :aria-pressed="theaterKeywordModel === label"
           @click="toggleTheaterKeyword(label)"
         />
-        <q-chip
-          clickable
-          dense
-          icon="add"
-          label="상영관 추가"
-          class="favorite-theater-chip favorite-theater-chip--add"
-          aria-label="즐겨찾는 상영관 추가"
-        />
       </div>
     </div>
   </div>
@@ -138,7 +105,6 @@ export type SortType = 'theater' | 'time';
 
 const props = defineProps<{
   chainModel: string;
-  regionModel: string;
   sortModel: SortType;
   hallTypeModel: string;
   theaterKeywordModel: string | null;
@@ -146,7 +112,6 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:chainModel': [value: string];
-  'update:regionModel': [value: string];
   'update:sortModel': [value: SortType];
   'update:hallTypeModel': [value: string];
   'update:theaterKeywordModel': [value: string | null];
@@ -167,24 +132,6 @@ const CHAINS = [
   { value: '독립', label: '독립' },
 ];
 
-const REGIONS = [
-  { value: 'Select Region', label: 'Select Region' },
-  { value: 'Seoul', label: 'Seoul' },
-  /* { value: '경기', label: '경기' },
-  { value: '인천', label: '인천' },
-  { value: '강원', label: '강원' },
-  { value: '충청', label: '충청' },
-  { value: '대전', label: '대전' },
-  { value: '세종', label: '세종' },
-  { value: '전라', label: '전라' },
-  { value: '광주', label: '광주' },
-  { value: '경상', label: '경상' },
-  { value: '대구', label: '대구' },
-  { value: '부산', label: '부산' },
-  { value: '울산', label: '울산' },
-  { value: '제주', label: '제주' },*/
-];
-
 const HALL_TYPES = [
   { value: 'All Screens', label: 'All Screens' },
   { value: 'Standard', label: 'Standard' },
@@ -195,11 +142,6 @@ const SORTS = [
   { value: 'theater' as SortType, label: 'Theater' },
   { value: 'time' as SortType, label: 'Showtime' },
 ];
-
-const regionLabel = computed(() => {
-  if (!props.regionModel || props.regionModel === 'Select Region') return 'Select Region';
-  return `${props.regionModel}`;
-});
 
 const sortLabel = computed(
   () => SORTS.find((s) => s.value === props.sortModel)?.label ?? 'Theater',

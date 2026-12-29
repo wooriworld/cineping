@@ -24,10 +24,3 @@ export interface Schedule {
   lastUpdatedAt: string;
   hasEnglishSubtitle?: boolean;
 }
-
-export interface AlertConditions {
-  newSchedule: boolean;
-  deletedSchedule: boolean;
-  modifiedSchedule: boolean;
-  preferredChains: ChainType[];
-}

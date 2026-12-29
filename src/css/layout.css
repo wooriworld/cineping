@@ -10,12 +10,6 @@
   box-shadow: none !important;
 }
 
-/* 모바일 드로어 */
-.q-drawer {
-  background: #ffffff;
-  border-left: 1px solid #e2e8f0;
-}
-
 /* 헤더 스페이서 */
 .header-spacer {
   flex: 1 1 auto;

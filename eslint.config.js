@@ -53,11 +53,6 @@ export default defineConfigWithVueTs(
         ...globals.browser,
         ...globals.node, // SSR, Electron, config files
         process: 'readonly', // process.env.*
-        ga: 'readonly', // Google Analytics
-        cordova: 'readonly',
-        Capacitor: 'readonly',
-        chrome: 'readonly', // BEX related
-        browser: 'readonly', // BEX related
       },
     },
 
@@ -73,15 +68,6 @@ export default defineConfigWithVueTs(
         'error',
         { varsIgnorePattern: '^_', argsIgnorePattern: '^_' },
       ],
-    },
-  },
-
-  {
-    files: ['src-pwa/custom-service-worker.ts'],
-    languageOptions: {
-      globals: {
-        ...globals.serviceworker,
-      },
     },
   },
 

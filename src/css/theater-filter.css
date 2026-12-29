@@ -18,11 +18,6 @@
   align-items: center;
 }
 
-/* 지역 드롭다운 */
-.region-dropdown {
-  min-width: 0;
-}
-
 /* 극장 드롭다운 */
 .chain-dropdown {
   min-width: 0;
@@ -40,14 +35,12 @@
 }
 
 /* 드롭다운 버튼 — 완전 보더리스, 배경 없음 */
-.region-dropdown.q-btn--outline::before,
 .chain-dropdown.q-btn--outline::before,
 .halltype-dropdown.q-btn--outline::before,
 .sort-dropdown.q-btn--outline::before {
   border: none !important;
 }
 
-.region-dropdown.q-btn--outline,
 .chain-dropdown.q-btn--outline,
 .halltype-dropdown.q-btn--outline {
   border: none !important;
@@ -71,7 +64,6 @@
   transition: color 0.15s ease !important;
 }
 
-.region-dropdown.q-btn--outline:hover,
 .chain-dropdown.q-btn--outline:hover,
 .halltype-dropdown.q-btn--outline:hover {
   background: transparent !important;
@@ -84,7 +76,6 @@
 }
 
 /* 버튼 내부 콘텐츠 패딩 제거 */
-.region-dropdown .q-btn__content,
 .chain-dropdown .q-btn__content,
 .halltype-dropdown .q-btn__content,
 .sort-dropdown .q-btn__content {
@@ -92,7 +83,6 @@
 }
 
 /* 드롭다운 화살표 아이콘 */
-.region-dropdown .q-icon,
 .chain-dropdown .q-icon,
 .halltype-dropdown .q-icon {
   color: inherit;

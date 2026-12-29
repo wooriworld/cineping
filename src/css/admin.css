@@ -33,22 +33,9 @@
   min-height: 31px;
 }
 
-/* 필터 드롭다운 height */
-.admin-filter-dropdown.q-btn-dropdown {
-  min-height: 30px;
-  height: 30px;
-  display: inline-flex;
-  align-items: center;
-}
-
 /* 수집 버튼 폰트 사이즈 */
 .admin-action-btn {
   font-size: 12px;
-}
-
-/* 제목 링크 색상 */
-.admin-title-link {
-  color: #9c27b0;
 }
 
 .admin-title-cell {

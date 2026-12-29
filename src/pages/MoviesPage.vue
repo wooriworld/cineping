@@ -128,7 +128,6 @@
             />
             <TheaterFilter
               v-model:chain-model="scheduleDialogChain"
-              v-model:region-model="scheduleDialogRegion"
               v-model:sort-model="scheduleDialogSort"
               v-model:hall-type-model="scheduleDialogHallType"
               v-model:theater-keyword-model="scheduleDialogTheaterKeyword"
@@ -264,7 +263,6 @@ const scheduleDialog = ref(false);
 const scheduleDialogMovie = ref<Movie | null>(null);
 const scheduleDialogDate = ref('');
 const scheduleDialogChain = ref('All Theaters');
-const scheduleDialogRegion = ref('Seoul');
 const scheduleDialogSort = ref<SortType>('theater');
 const scheduleDialogHallType = ref('All Screens');
 const scheduleDialogTheaterKeyword = ref<string | null>(null);
@@ -274,6 +272,7 @@ const scheduleDialogSchedules = ref<Schedule[]>([]);
 function isRegularHall(screenType: string): boolean {
   const s = screenType || '';
   return (
+    !s || // 상영관 정보 없음 → 일반관으로 취급
     /^\d+관$/.test(s) || // N관
     /^\d+관\(\d+층\)$/.test(s) || // N관(N층)
     /^\d+관 \d+층$/.test(s) || // N관 N층
@@ -310,14 +309,12 @@ const scheduleDialogFiltered = computed(() =>
     const matchDate = s.date === scheduleDialogDate.value;
     const matchChain =
       scheduleDialogChain.value === 'All Theaters' ||
-      (scheduleDialogChain.value === 'Others'
-        ? !['CGV', '롯데시네마', '메가박스'].includes(s.chain ?? '')
-        : s.chain === scheduleDialogChain.value);
+      s.chain === scheduleDialogChain.value;
     const matchHallType =
       scheduleDialogHallType.value === 'All Screens' ||
       (scheduleDialogHallType.value === 'Premium'
-        ? isRegularHall(s.screenType)
-        : !isRegularHall(s.screenType));
+        ? !isRegularHall(s.screenType)
+        : isRegularHall(s.screenType));
     // schedules.theater LIKE '%keyword%'
     const keyword = scheduleDialogTheaterKeyword.value;
     const matchTheater = !keyword || s.theater.includes(keyword);
@@ -332,7 +329,6 @@ async function openScheduleDialog(movie: Movie) {
   scheduleDialogMovie.value = movie;
   scheduleDialogDate.value = '';
   scheduleDialogChain.value = 'All Theaters';
-  scheduleDialogRegion.value = 'Seoul';
   scheduleDialogSort.value = 'theater';
   scheduleDialogHallType.value = 'All Screens';
   scheduleDialogTheaterKeyword.value = null;

@@ -69,18 +69,6 @@
   color: #ffffff;
 }
 
-/* 추가 칩 (점선) */
-.favorite-theater-chip--add.q-chip {
-  border-style: dashed;
-  border-color: #cfcfcf;
-  background: transparent;
-  color: #888888;
-}
-
-.favorite-theater-chip--add.q-chip .q-chip__icon {
-  color: inherit;
-}
-
 /* 키보드 포커스 표시 */
 .favorite-theater-chip.q-chip:focus-visible {
   outline: 2px solid rgba(91, 33, 182, 0.5);

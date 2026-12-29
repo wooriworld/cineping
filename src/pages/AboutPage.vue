@@ -64,9 +64,9 @@
               <q-icon name="tune" size="20px" color="deep-purple" />
             </div>
             <div class="about-feature-text">
-              <p class="about-feature-name">Theater, Region & Screen Type Filters</p>
+              <p class="about-feature-name">Theater & Screen Type Filters</p>
               <p class="about-feature-desc">
-                Filter by chain (CGV · Lotte · Megabox), region, and screen type (standard /
+                Filter by chain (CGV · Lotte · Megabox) and screen type (standard /
                 premium: IMAX, 4DX, etc.) to find exactly the showtime you want.
               </p>
             </div>

@@ -10,7 +10,7 @@ const CHUNK = 100;
  * - schedules: KOFA chain diff 방식 (추가/삭제)
  *
  * @param {import('@supabase/supabase-js').SupabaseClient} supabase
- * @returns {{ added: number, updated: number, skipped: number, total: number, schedulesAdded: number, schedulesDeleted: number, schedulesTotal: number, errors: string[] }}
+ * @returns {{ added: number, updated: number, skipped: number, total: number, schedulesAdded: number, schedulesDeleted: number, errors: string[] }}
  */
 export async function runKofaScrape(supabase) {
   const start = Date.now();
@@ -184,7 +184,6 @@ export async function runKofaScrape(supabase) {
     updatedMovies,
     schedulesAdded,
     schedulesDeleted,
-    schedulesTotal: scraped.length,
     errors,
   };
 }

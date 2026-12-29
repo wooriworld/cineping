@@ -159,7 +159,7 @@ export async function scrapeEmucineSchedules(supabase) {
       const cached = await getCachedSchedules(supabase, imageHash);
       if (cached) {
         console.log(`[에무시네마] 캐시 HIT — Gemini 호출 생략 (${imageUrl})`);
-        results.push({ imageUrl, schedules: cached, fromCache: true });
+        results.push({ imageUrl, schedules: cached });
         continue;
       }
 
