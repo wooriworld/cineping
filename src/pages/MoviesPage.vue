@@ -26,7 +26,13 @@
             </div>
             <div class="movie-card-badge-wrap">
               <q-badge
-                v-if="isMovieNew(movie)"
+                v-if="isMovieUpcoming(movie)"
+                color="deep-purple"
+                label="UPCOMING"
+                class="movie-card-badge-item"
+              />
+              <q-badge
+                v-else-if="isMovieNew(movie)"
                 color="negative"
                 label="NEW"
                 class="movie-card-badge-item"
@@ -61,7 +67,13 @@
 
       <!-- 빈 상태 -->
       <div v-else class="movies-empty">
-        <p>표시할 영화가 없습니다.</p>
+        <p>
+          {{
+            selectedBadge
+              ? '선택한 뱃지에 해당하는 영화가 없습니다.'
+              : '표시할 영화가 없습니다.'
+          }}
+        </p>
       </div>
     </template>
 
@@ -148,10 +160,12 @@ import type { Movie, Schedule } from 'src/types';
 import DateSelector from 'src/components/DateSelector.vue';
 import TheaterFilter, { type SortType } from 'src/components/TheaterFilter.vue';
 import ScheduleList from 'src/components/ScheduleList.vue';
+import { useMoviesFilter } from 'src/composables/useMoviesFilter';
 import { trackEvent } from 'src/composables/useAnalytics';
 import { openLetterboxdSearchByEnglishTitle } from 'src/composables/useLetterboxdSearch';
 
 const store = useMoviesStore();
+const { selectedBadge } = useMoviesFilter();
 
 useMeta({
   title: 'Find English Subtitled Movies in Seoul | cineping',
@@ -213,22 +227,57 @@ function isMovieUpdate(m: Movie): boolean {
   return schedulesStore.newScheduleMovieIds.has(m.id) && (m.createdAt ?? '').slice(0, 10) < today;
 }
 
+// releaseDate는 'YYYY.MM.DD' 또는 일자 미정인 'YYYY.MM'. 일자 미정이면 해당 월까지 개봉예정으로 본다
+function isMovieUpcoming(m: Movie): boolean {
+  const release = (m.releaseDate ?? '').replace(/\D/g, '');
+  const todayDigits = today.replace(/-/g, '');
+  if (release.length === 8) return release > todayDigits;
+  if (release.length === 6) return release >= todayDigits.slice(0, 6);
+  return false;
+}
+
+// 카드에 표시되는 뱃지와 같은 기준 (UPCOMING > NEW > UPDATE 중 하나 + ENG)
+function matchesBadgeFilter(m: Movie): boolean {
+  switch (selectedBadge.value) {
+    case 'UPCOMING':
+      return isMovieUpcoming(m);
+    case 'NEW':
+      return isMovieNew(m) && !isMovieUpcoming(m);
+    case 'UPDATE':
+      return isMovieUpdate(m) && !isMovieUpcoming(m);
+    case 'ENG':
+      return schedulesStore.engScheduleMovieIds.has(m.id);
+    default:
+      return true;
+  }
+}
+
+// 일자 미정('YYYY.MM')은 해당 월의 맨 뒤로 정렬
+function releaseSortKey(m: Movie): string {
+  return (m.releaseDate ?? '').replace(/\D/g, '').padEnd(8, '9');
+}
+
 const visibleMovies = computed(() => {
   const counts = schedulesStore.scheduleCounts;
+  const countOf = (m: Movie) => counts[m.id] ?? 0;
+  // 개봉예정작 → NEW → 나머지
+  const groupOf = (m: Movie) => (isMovieUpcoming(m) ? 0 : isMovieNew(m) ? 1 : 2);
 
-  const moviesWithSchedules = store.movies.filter((m) => (counts[m.id] ?? 0) > 0);
+  // 상영 스케줄이 있는 영화 + 스케줄이 아직 없는 개봉예정작
+  const movies = store.movies.filter(
+    (m) => (countOf(m) > 0 || isMovieUpcoming(m)) && matchesBadgeFilter(m),
+  );
 
-  return moviesWithSchedules.sort((a, b) => {
-    const aNew = isMovieNew(a) ? 0 : 1;
-    const bNew = isMovieNew(b) ? 0 : 1;
-    if (aNew !== bNew) return aNew - bNew;
-    const createdDiff = (b.createdAt ?? '')
-      .slice(0, 10)
-      .localeCompare((a.createdAt ?? '').slice(0, 10));
-    if (createdDiff !== 0) return createdDiff;
-    const countDiff = (counts[b.id] ?? 0) - (counts[a.id] ?? 0);
-    if (countDiff !== 0) return countDiff;
-    return (b.releaseDate ?? '').localeCompare(a.releaseDate ?? '');
+  return movies.sort((a, b) => {
+    const groupDiff = groupOf(a) - groupOf(b);
+    if (groupDiff !== 0) return groupDiff;
+
+    // 개봉예정작은 개봉일이 가까운 순, 그 외에는 상영 회차가 많은 순 → 최근 개봉 순
+    const countDiff = countOf(b) - countOf(a);
+    if (isMovieUpcoming(a)) {
+      return releaseSortKey(a).localeCompare(releaseSortKey(b)) || countDiff;
+    }
+    return countDiff || (b.releaseDate ?? '').localeCompare(a.releaseDate ?? '');
   });
 });
 

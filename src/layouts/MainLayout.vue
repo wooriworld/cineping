@@ -2,7 +2,7 @@
   <q-layout view="hHh lpR fFf">
     <!-- 헤더 -->
     <q-header class="layout-header text-dark">
-      <q-toolbar>
+      <q-toolbar class="layout-toolbar">
         <!-- 로고 -->
         <a href="#" class="cineping-logo" @click.prevent="goHome">
           <div class="cineping-logo-icon">
@@ -13,6 +13,30 @@
 
         <!-- 스페이서 -->
         <div class="header-spacer" />
+
+        <!-- 뱃지 필터 (메인 페이지에서만 표시) -->
+        <div v-if="isMoviesPage" class="badge-filter" role="group" aria-label="뱃지 필터">
+          <button
+            type="button"
+            class="badge-filter-btn"
+            :aria-pressed="selectedBadge === null"
+            @click="selectedBadge = null"
+          >
+            ALL
+          </button>
+          <button
+            v-for="badge in MOVIE_BADGES"
+            :key="badge"
+            type="button"
+            class="badge-filter-btn"
+            :class="`badge-filter-btn--${badge.toLowerCase()}`"
+            :aria-pressed="selectedBadge === badge"
+            @click="selectedBadge = badge"
+          >
+            <span class="badge-filter-dot" />
+            {{ badge }}
+          </button>
+        </div>
 
         <!-- 데스크탑 네비게이션 -->
         <nav class="gt-sm row items-center q-gutter-sm q-ml-sm">
@@ -39,13 +63,19 @@
 </template>
 
 <script setup lang="ts">
-import { useRouter } from 'vue-router';
+import { computed } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { MOVIE_BADGES, useMoviesFilter } from 'src/composables/useMoviesFilter';
 import 'src/css/layout.css';
 import 'src/css/movies-page.css';
 
+const route = useRoute();
 const router = useRouter();
+const isMoviesPage = computed(() => route.path === '/');
+const { selectedBadge } = useMoviesFilter();
 
 function goHome() {
+  selectedBadge.value = null;
   void router.push({ path: '/', query: {} });
 }
 

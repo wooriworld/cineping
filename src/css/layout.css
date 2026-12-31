@@ -15,6 +15,93 @@
   flex: 1 1 auto;
 }
 
+/* 뱃지 필터 — 하나만 선택하는 세그먼트 버튼 */
+.badge-filter {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #f1eff6;
+}
+
+.badge-filter-btn {
+  --badge-color: #5b21b6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #6b6779;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.badge-filter-btn--new {
+  --badge-color: #dc2626;
+}
+
+.badge-filter-btn--update {
+  --badge-color: #b45309;
+}
+
+.badge-filter-btn--eng {
+  --badge-color: #1976d2;
+}
+
+.badge-filter-btn:hover {
+  color: var(--badge-color);
+}
+
+.badge-filter-btn:focus-visible {
+  outline: 2px solid var(--badge-color);
+  outline-offset: 1px;
+}
+
+.badge-filter-btn[aria-pressed='true'] {
+  background: #fff;
+  color: var(--badge-color);
+  box-shadow: 0 1px 4px rgba(26, 10, 46, 0.16);
+}
+
+.badge-filter-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--badge-color);
+}
+
+/* 모바일: 로고 아래 줄에 표시 */
+@media (max-width: 599px) {
+  .layout-toolbar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .badge-filter {
+    width: 100%;
+  }
+
+  .badge-filter-btn {
+    flex: 1 1 auto;
+    height: 32px;
+    padding: 0 6px;
+  }
+}
+
 /* cineping 로고 */
 .cineping-logo {
   display: flex;
