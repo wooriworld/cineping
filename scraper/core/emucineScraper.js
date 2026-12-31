@@ -2,6 +2,7 @@ import * as cheerio from 'cheerio';
 import { scrapeEmucineSchedules } from '../parsers/emucineParser.js';
 
 const LOG = '[에무시네마 수집]';
+const EMU_THEATER = '에무시네마';
 const EMU_BOOKING_URL =
   'https://www.dtryx.com/reserve/movie.do?cgid=FE8EF4D2-F22D-4802-A39A-D58F23A29C1E&CinemaCd=000069';
 
@@ -170,7 +171,7 @@ export async function runEmucineScrape(supabase) {
       .map((s) => ({
         movieId,
         chain: '독립',
-        theater: '에무시네마',
+        theater: EMU_THEATER,
         date: s.date,
         startTime: s.time,
         endTime: '',
@@ -180,11 +181,12 @@ export async function runEmucineScrape(supabase) {
         hasEnglishSubtitle: true,
       }));
 
-    // 전체 chain 조회 → 삭제 대상 산출 + 중복 추가 방지
+    // 에무시네마 스케줄만 조회 → 삭제 대상 산출 + 중복 추가 방지
     const { data: allSchedules, error: allErr } = await supabase
       .from('schedules')
-      .select('id, date, startTime, chain')
+      .select('id, date, startTime, hasEnglishSubtitle')
       .eq('movieId', movieId)
+      .eq('theater', EMU_THEATER)
       .gte('date', todayStr)
       .lte('date', in7days);
     if (allErr) throw new Error(allErr.message);
@@ -194,13 +196,14 @@ export async function runEmucineScrape(supabase) {
       (allSchedules ?? []).map((s) => [`${s.date}_${toHHMM(s.startTime)}`, s]),
     );
 
+    // 자막 없는 회차는 네이버 수집이 관리하므로 영어자막 회차만 삭제 대상
     const toDeleteIds = (allSchedules ?? [])
-      .filter((s) => s.chain === '독립' && !newKeySet.has(`${s.date}_${toHHMM(s.startTime)}`))
+      .filter((s) => s.hasEnglishSubtitle && !newKeySet.has(`${s.date}_${toHHMM(s.startTime)}`))
       .map((s) => s.id);
 
-    // 독립(에무시네마) chain 중 수집 목록에 있는 기존 스케줄 → hasEnglishSubtitle = true
+    // 수집 목록에 있는 기존 스케줄 → hasEnglishSubtitle = true
     const existingToUpdateIds = (allSchedules ?? [])
-      .filter((s) => s.chain === '독립' && newKeySet.has(`${s.date}_${toHHMM(s.startTime)}`))
+      .filter((s) => newKeySet.has(`${s.date}_${toHHMM(s.startTime)}`))
       .map((s) => s.id);
 
     const toAdd = newSchedules.filter((s) => !allMap.has(`${s.date}_${toHHMM(s.startTime)}`));

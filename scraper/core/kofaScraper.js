@@ -2,12 +2,13 @@ import { scrapeKofaMovies, scrapeKofaSchedules } from '../parsers/kofaMovieParse
 
 const LOG = '[KOFA 수집]';
 const KOFA_BOOKING_URL = 'https://www.koreafilm.or.kr/cinematheque/schedule?keySort=EC';
+const KOFA_THEATER = 'KOFA 시네마테크';
 const CHUNK = 100;
 
 /**
  * KOFA 영어자막 영화와 상영 스케줄을 함께 수집해 Supabase에 저장한다.
  * - movies: 기존 영화 확인 / 신규 영화 insert
- * - schedules: KOFA chain diff 방식 (추가/삭제)
+ * - schedules: KOFA 상영관 diff 방식 (추가/삭제)
  *
  * @param {import('@supabase/supabase-js').SupabaseClient} supabase
  * @returns {{ added: number, updated: number, skipped: number, total: number, schedulesAdded: number, schedulesDeleted: number, errors: string[] }}
@@ -87,7 +88,7 @@ export async function runKofaScrape(supabase) {
       schedulesByMovieId.get(movieId).push({
         movieId,
         chain: '독립',
-        theater: 'KOFA 시네마테크',
+        theater: KOFA_THEATER,
         date: s.date,
         startTime: s.startTime,
         endTime: s.endTime,
@@ -104,7 +105,7 @@ export async function runKofaScrape(supabase) {
           .from('schedules')
           .select('id, date, startTime')
           .eq('movieId', movieId)
-          .eq('chain', '독립')
+          .eq('theater', KOFA_THEATER)
           .limit(10000);
         if (exErr) throw new Error(exErr.message);
 

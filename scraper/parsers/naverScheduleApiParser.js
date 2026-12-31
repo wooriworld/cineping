@@ -125,25 +125,28 @@ function parseItems(items, movieId) {
 }
 
 /**
- * 특정 영화의 상영일정을 API 직접 호출로 수집
- * Playwright 없이 7일 병렬 HTTP 요청
+ * 특정 영화의 7일치 상영일정을 날짜별 병렬 요청으로 수집
+ * 실패한 날짜는 한 번 더 시도하고, 그래도 실패하면 failedDates로 알린다.
+ * @returns {Promise<{ schedules: Array, failedDates: string[] }>}
  */
 export async function scrapeMovieSchedulesViaApi(movie) {
   const { id: movieId, title, sourceId } = movie;
-  const dates = getNext7Dates();
+  const failedDates = [];
 
   const results = await Promise.all(
-    dates.map(async (date) => {
-      try {
-        const items = await fetchScheduleItems(title, sourceId, date);
-        const list = parseItems(items, movieId);
-        return list;
-      } catch (err) {
-        console.log(err);
+    getNext7Dates().map(async (date) => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          return parseItems(await fetchScheduleItems(title, sourceId, date), movieId);
+        } catch (err) {
+          if (attempt === 0) continue;
+          console.error(`  [스케줄 조회 실패] ${title} ${date}: ${err.message}`);
+        }
       }
+      failedDates.push(date);
+      return [];
     }),
   );
 
-  const allSchedules = results.flat();
-  return allSchedules;
+  return { schedules: results.flat(), failedDates };
 }

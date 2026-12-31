@@ -1,21 +1,53 @@
 import * as cheerio from 'cheerio';
 
-const NAVER_MOVIE_API_URL =
-  'https://ts-proxy.naver.com/content/qapirender.nhn?_callback=___MovieAPIforPList_key_68_pkid_nexearch_where_9_start_8_display_s1_dsc_so_%ED%98%84%EC%9E%AC%EC%83%81%EC%98%81%EC%98%81%ED%99%94_q&key=MovieAPIforPList&pkid=68&where=nexearch&start=1&display=20&so=s1.dsc&q=%ED%98%84%EC%9E%AC%EC%83%81%EC%98%81%EC%98%81%ED%99%94';
-const DISPLAY = 20;
+const LIST_API = 'https://ts-proxy.naver.com/content/qapirender.nhn';
+const SEARCH_URL = 'https://search.naver.com/search.naver';
 
-const NAVER_SEARCH_URL = 'https://search.naver.com/search.naver';
-const SEARCH_HEADERS = {
+// 네이버 검색의 "현재상영영화" / "개봉예정영화" 목록 (so: 화면과 동일한 정렬 기준)
+const LISTS = [
+  { q: '현재상영영화', so: 's1.dsc' },
+  { q: '개봉예정영화', so: 's2.dsc' },
+];
+
+const DISPLAY = 20; // API 한 번에 받을 영화 수
+const TIMEOUT_MS = 10_000;
+const RETRY = 2;
+const RETRY_DELAY_MS = 1000;
+
+const HEADERS = {
   'Accept-Language': 'ko-KR,ko;q=0.9',
   'User-Agent':
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-  Accept: 'text/html,application/xhtml+xml',
-  Referer: 'https://www.naver.com/',
+  Referer: 'https://search.naver.com/',
 };
 
-// JSON 문자열 이스케이프(\", & 등) 복원
+/** 네이버가 요청을 차단함 (403/429). 재시도하면 차단이 길어질 수 있어 바로 중단해야 한다 */
+export class NaverBlockedError extends Error {}
+
+/** 실패하면 잠시 쉬고 다시 시도한다. parse에서 던진 오류도 재시도 대상 */
+async function fetchWithRetry(url, parse) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (res.status === 403 || res.status === 429) {
+        throw new NaverBlockedError(`네이버 요청 차단 (HTTP ${res.status})`);
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return parse(await res.text());
+    } catch (err) {
+      if (err instanceof NaverBlockedError || attempt >= RETRY) throw err;
+      await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
+    }
+  }
+}
+
+function parseJsonp(text) {
+  const inner = text.slice(text.indexOf('(') + 1, text.lastIndexOf(')'));
+  return JSON.parse(inner.replace(/\\'/g, "'"));
+}
+
+// JSON 문자열 이스케이프(\", \u0026 등) 복원
 function parseJsonString(raw) {
-  if (!raw) return '';
   try {
     return JSON.parse(`"${raw}"`).trim();
   } catch {
@@ -23,129 +55,101 @@ function parseJsonString(raw) {
   }
 }
 
-async function fetchNaverMovieInfoBySearch(title) {
-  const params = new URLSearchParams({ where: 'nexearch', pkid: '68', query: title });
-  try {
-    const res = await fetch(`${NAVER_SEARCH_URL}?${params}`, { headers: SEARCH_HEADERS });
-    if (!res.ok) return { sourceId: '', englishTitle: '' };
-    const html = await res.text();
-    const $ = cheerio.load(html);
-    // 신규 레이아웃은 CSS 클래스가 해시(_text_1hp0o_61 등)라 불안정 → 페이지 내장 JSON에서 추출
-    const sourceId =
-      $('[data-did="MOVIE"]').first().attr('data-cid') ??
-      html.match(/"movieCode":"(\d+)"/)?.[1] ??
-      '';
-    const candidate = parseJsonString(html.match(/"titleEn":"((?:[^"\\]|\\.)*)"/)?.[1] ?? '');
-    const englishTitle = /[a-zA-Z]/.test(candidate) ? candidate : '';
-    return { sourceId, englishTitle };
-  } catch {
-    return { sourceId: '', englishTitle: '' };
-  }
-}
-
-async function fetchPage(start, display) {
-  const url = new URL(NAVER_MOVIE_API_URL);
-  url.searchParams.set('start', String(start));
-  url.searchParams.set('display', String(display));
-
-  const res = await fetch(url.toString(), {
-    headers: {
-      'Accept-Language': 'ko-KR,ko;q=0.9',
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-      Referer: 'https://search.naver.com/',
-    },
+function fetchListPage({ q, so }, start) {
+  const params = new URLSearchParams({
+    _callback: 'cb',
+    key: 'MovieAPIforPList',
+    pkid: '68',
+    where: 'nexearch',
+    start: String(start),
+    display: String(DISPLAY),
+    so,
+    q,
   });
-
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-  const text = await res.text();
-  const inner = text.slice(text.indexOf('(') + 1, text.lastIndexOf(')'));
-  const fixed = inner.replace(/\\'/g, "'");
-  return JSON.parse(fixed);
+  return fetchWithRetry(`${LIST_API}?${params}`, parseJsonp);
 }
 
-function parseItems(items) {
+function parseCards(items) {
   const movies = [];
-  for (const item of items) {
-    const $ = cheerio.load(item.html);
+  for (const item of items ?? []) {
+    const $ = cheerio.load(item.html ?? '');
     $('.card_item').each((_, card) => {
       const $card = $(card);
-      const title = $card.find('a.this_text._text').text().trim();
-      if (!title) return;
-
-      const poster = $card.find('a.img_box img').attr('src') ?? '';
-
-      let sourceId = '';
-      $card.find('a[href*="mediaView.nhn"]').each((_, el) => {
-        const match = ($(el).attr('href') ?? '').match(/[?&]code=(\d+)/);
-        if (match) {
-          sourceId = match[1];
-          return false;
-        }
-      });
+      const $title = $card.find('a.this_text._text');
+      const title = $title.text().trim();
+      const os = ($title.attr('href') ?? '').match(/[?&]os=(\d+)/)?.[1];
+      if (!title || !os) return;
 
       let releaseDate = '';
       $card.find('dl.info_group').each((_, dl) => {
-        const dtText = $(dl).find('dt').first().text().trim();
-        if (dtText === '개봉' || dtText === '재개봉') {
+        const label = $(dl).find('dt').first().text().trim();
+        if (label === '개봉' || label === '재개봉') {
           releaseDate = $(dl).find('dd').first().text().trim().replace(/\.$/, '');
           return false;
         }
       });
 
-      movies.push({ title, sourceId, englishTitle: '', poster, releaseDate });
+      movies.push({ os, title, releaseDate, poster: $card.find('a.img_box img').attr('src') ?? '' });
     });
   }
   return movies;
 }
 
-export async function scrapeMoviesViaApi(existingMovies = []) {
-  const first = await fetchPage(1, DISPLAY);
+async function fetchWholeList(list) {
+  const first = await fetchListPage(list, 1);
   const total = parseInt(String(first.total), 10) || 0;
-  const movies = parseItems(first.items);
 
-  if (total > DISPLAY) {
-    const starts = [];
-    for (let s = DISPLAY + 1; s <= total; s += DISPLAY) starts.push(s);
+  const starts = [];
+  for (let s = DISPLAY + 1; s <= total; s += DISPLAY) starts.push(s);
+  const rest = await Promise.all(starts.map((s) => fetchListPage(list, s)));
 
-    const pages = await Promise.all(starts.map((s) => fetchPage(s, DISPLAY)));
-    for (const page of pages) {
-      movies.push(...parseItems(page.items));
-    }
+  return [first, ...rest].flatMap((page) => parseCards(page.items));
+}
+
+/**
+ * 현재상영 + 개봉예정 영화 목록을 전체 페이지 수집한다.
+ * os(네이버 고유 번호)로 중복을 제거하고, 개봉일이 다르면 더 늦은 날짜를 쓴다.
+ * 한쪽 목록만 실패하면 나머지로 계속 진행하고, 둘 다 실패하면 오류를 던진다.
+ * @returns {Promise<{ os: string, title: string, releaseDate: string, poster: string }[]>}
+ */
+export async function fetchMovieList() {
+  const results = await Promise.allSettled(LISTS.map(fetchWholeList));
+  results.forEach((r, i) => {
+    if (r.status === 'rejected') console.error(`  [${LISTS[i].q} 실패] ${r.reason.message}`);
+    else console.log(`  ${LISTS[i].q} ${r.value.length}개`);
+  });
+  if (results.every((r) => r.status === 'rejected')) {
+    throw new Error('네이버 영화 목록을 가져오지 못했습니다.');
   }
 
-  // API에서 중복 항목이 내려오는 경우 제거
-  const seen = new Set();
-  const unique = movies.filter((m) => {
-    const key = m.sourceId || m.title;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-
-  // DB에 이미 영어 제목이 있는 영화는 검색 스킵
-  const existingMap = new Map(existingMovies.map((m) => [m.title, m]));
-  const toFetch = unique.filter((movie) => {
-    const ex = existingMap.get(movie.title);
-    if (ex?.englishTitle) {
-      movie.englishTitle = ex.englishTitle;
-      return false;
-    }
-    return true;
-  });
-
-  for (const movie of toFetch) {
-    const { sourceId, englishTitle } = await fetchNaverMovieInfoBySearch(movie.title);
-    if (!movie.sourceId && sourceId) {
-      movie.sourceId = sourceId;
-      console.log(`  + "${movie.title}" sourceId 보완 → ${sourceId}`);
-    }
-    if (englishTitle) {
-      movie.englishTitle = englishTitle;
-      console.log(`  + "${movie.title}" 영어 제목 → ${englishTitle}`);
-    }
-    await new Promise((r) => setTimeout(r, 500));
+  const byOs = new Map();
+  for (const movie of results.flatMap((r) => r.value ?? [])) {
+    const prev = byOs.get(movie.os);
+    if (!prev || movie.releaseDate > prev.releaseDate) byOs.set(movie.os, movie);
   }
+  return [...byOs.values()];
+}
 
-  return unique;
+/**
+ * 영화 상세 검색 페이지의 내장 JSON에서 영어 제목과 영화 코드를 추출한다.
+ * 스케줄 API는 os가 아닌 영화 코드(sourceId)로만 조회된다.
+ * @returns {Promise<{ sourceId: string, englishTitle: string }>}
+ */
+export function fetchMovieDetail({ os, title }) {
+  const params = new URLSearchParams({
+    where: 'nexearch',
+    sm: 'tab_etc',
+    pkid: '68',
+    os,
+    qvt: '0',
+    query: title,
+  });
+  return fetchWithRetry(`${SEARCH_URL}?${params}`, (html) => {
+    const sourceId =
+      html.match(/data-did="MOVIE"[^>]*data-cid="(\d+)"/)?.[1] ??
+      html.match(/"movieCode":"(\d+)"/)?.[1] ??
+      '';
+    const candidate = parseJsonString(html.match(/"titleEn":"((?:[^"\\]|\\.)*)"/)?.[1] ?? '');
+    return { sourceId, englishTitle: /[a-zA-Z]/.test(candidate) ? candidate : '' };
+  });
 }
