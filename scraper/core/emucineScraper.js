@@ -38,15 +38,29 @@ function levenshtein(a, b) {
   return dp[m][n];
 }
 
-function findMovieFuzzy(title, movieList) {
-  const exact = movieList.find((m) => m.title === title);
-  if (exact) return { movie: exact, matched: title };
+const normalizeTitle = (title) => title.replace(/\s/g, '').toLowerCase();
+const digitsOf = (title) => title.replace(/\D/g, '');
+
+/** 이미지 인식 오타 허용 글자 수. 짧은 제목은 한 글자만 달라도 다른 영화일 수 있다 */
+function allowedTypos(length) {
+  if (length <= 5) return 0;
+  return length <= 9 ? 1 : 2;
+}
+
+export function findMovieFuzzy(title, movieList) {
+  const target = normalizeTitle(title);
+  const exact =
+    movieList.find((m) => m.title === title) ??
+    movieList.find((m) => normalizeTitle(m.title) === target);
+  if (exact) return { movie: exact, matched: exact.title };
 
   let best = null;
   let bestDist = Infinity;
   for (const m of movieList) {
-    const dist = levenshtein(title, m.title);
-    if (dist <= 2 && dist < bestDist) {
+    const candidate = normalizeTitle(m.title);
+    if (digitsOf(candidate) !== digitsOf(target)) continue; // 1부/2부 등 시리즈 구분
+    const dist = levenshtein(target, candidate);
+    if (dist <= allowedTypos(Math.min(target.length, candidate.length)) && dist < bestDist) {
       bestDist = dist;
       best = m;
     }
