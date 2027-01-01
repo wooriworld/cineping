@@ -288,6 +288,7 @@ const scheduleDialogDate = ref('');
 const scheduleDialogChain = ref('All Theaters');
 const scheduleDialogSort = ref<SortType>('theater');
 const scheduleDialogHallType = ref('All Screens');
+const DEFAULT_THEATER_KEYWORD = '영등포'; // TheaterFilter의 즐겨찾는 상영관 중 하나
 const scheduleDialogTheaterKeyword = ref<string | null>(null);
 const scheduleDialogLoading = ref(false);
 const scheduleDialogSchedules = ref<Schedule[]>([]);
@@ -367,12 +368,14 @@ async function openScheduleDialog(movie: Movie) {
   try {
     const list = await schedulesStore.getByMovie(movie.id);
     scheduleDialogSchedules.value = list;
-    const dates = [
-      ...new Set(
-        list.filter((s) => s.date !== today || s.startTime >= nowTimeKST).map((s) => s.date),
-      ),
-    ].sort();
-    scheduleDialogDate.value = dates.find((d) => d >= today) ?? '';
+    const upcoming = list.filter((s) => s.date !== today || s.startTime >= nowTimeKST);
+    const dates = [...new Set(upcoming.map((s) => s.date))].sort();
+    const date = dates.find((d) => d >= today) ?? '';
+    scheduleDialogDate.value = date;
+    // 처음 표시할 날짜에 기본 상영관 회차가 없으면 빈 화면 대신 전체를 보여준다
+    if (upcoming.some((s) => s.date === date && s.theater.includes(DEFAULT_THEATER_KEYWORD))) {
+      scheduleDialogTheaterKeyword.value = DEFAULT_THEATER_KEYWORD;
+    }
   } finally {
     scheduleDialogLoading.value = false;
     scheduleDialogReady.value = true;

@@ -20,15 +20,9 @@
 /* ── 영화 그리드 ── */
 .movie-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 16px;
   margin-bottom: 32px;
-}
-
-@media (min-width: 600px) {
-  .movie-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
 }
 
 @media (min-width: 900px) {
@@ -157,6 +151,28 @@
   font-size: 11px;
   color: #737373;
   margin-top: 2px;
+}
+
+/* 모바일 3열: 좁은 카드에 맞춰 글자 축소 */
+@media (max-width: 599px) {
+  .movie-card-info {
+    padding: 8px;
+    gap: 2px;
+  }
+
+  .movie-card-title {
+    font-size: 12px;
+  }
+
+  .movie-card-en {
+    font-size: 10px;
+  }
+
+  .movie-card-meta {
+    font-size: 10px;
+    gap: 3px;
+    margin-top: 1px;
+  }
 }
 
 /* ── 스케줄 다이얼로그 ── */
