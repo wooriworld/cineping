@@ -25,14 +25,23 @@ export async function runPipeline(supabase) {
   // 3. Naver 스케줄 수집
   await runNaverScheduleScrape(supabase, movies);
 
-  // 4. KOFA 수집
-  await runKofaScrape(supabase);
-
-  // 5. 에무시네마 수집
-  await runEmucineScrape(supabase);
+  // 4~5. KOFA, 에무시네마 수집 — 한쪽이 실패해도 나머지는 계속하고 마지막에 오류를 알린다
+  const failures = [];
+  for (const [name, run] of [
+    ['KOFA', runKofaScrape],
+    ['에무시네마', runEmucineScrape],
+  ]) {
+    try {
+      await run(supabase);
+    } catch (err) {
+      console.error(`[${name} 수집 오류] ${err.message}`);
+      failures.push(`${name}: ${err.message}`);
+    }
+  }
 
   const elapsed = Date.now() - start;
   const tm = Math.floor(elapsed / 60000);
   const ts = Math.floor((elapsed % 60000) / 1000);
+  if (failures.length > 0) throw new Error(failures.join(' / '));
   console.log(`[전체 수집] 완료 소요 ${tm}분 ${ts}초\n`);
 }

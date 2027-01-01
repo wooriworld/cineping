@@ -1,7 +1,6 @@
-import { scrapeKofaMovies, scrapeKofaSchedules } from '../parsers/kofaMovieParser.js';
+import { scrapeKofa, KOFA_SCHEDULE_URL } from '../parsers/kofaMovieParser.js';
 
 const LOG = '[KOFA 수집]';
-const KOFA_BOOKING_URL = 'https://www.koreafilm.or.kr/cinematheque/schedule?keySort=EC';
 const KOFA_THEATER = 'KOFA 시네마테크';
 const CHUNK = 100;
 
@@ -21,8 +20,8 @@ export async function runKofaScrape(supabase) {
   const todayStr = nowKst.toISOString().slice(0, 10);
   const in7days = new Date(nowKst.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-  // ── 1. 영화 + 스케줄 파싱 (병렬) ────────────────────────────────
-  const [movies, scraped] = await Promise.all([scrapeKofaMovies(), scrapeKofaSchedules()]);
+  // ── 1. 영화 + 스케줄 파싱 ───────────────────────────────────────
+  const { movies, schedules: scraped } = await scrapeKofa();
   console.log(`${LOG} 파싱 영화 ${movies.length}개 | 스케줄 ${scraped.length}개`);
 
   // 이번 주(오늘~7일) 스케줄이 있는 영화 타이틀 셋
@@ -93,7 +92,7 @@ export async function runKofaScrape(supabase) {
         startTime: s.startTime,
         endTime: s.endTime,
         screenType: s.screen,
-        bookingUrl: KOFA_BOOKING_URL,
+        bookingUrl: KOFA_SCHEDULE_URL,
         lastUpdatedAt,
       });
     }

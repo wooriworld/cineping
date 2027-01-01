@@ -1,7 +1,7 @@
 import * as cheerio from 'cheerio';
 
 const KOFA_BASE = 'https://www.koreafilm.or.kr';
-const KOFA_SCHEDULE_URL = `${KOFA_BASE}/cinematheque/schedule?keySort=EC`;
+export const KOFA_SCHEDULE_URL = `${KOFA_BASE}/cinematheque/schedule?englishSubtitles=true`;
 
 const FETCH_HEADERS = {
   'Accept-Language': 'ko-KR,ko;q=0.9',
@@ -10,148 +10,125 @@ const FETCH_HEADERS = {
   Accept: 'text/html,application/xhtml+xml',
 };
 
+const TIMEOUT_MS = 15_000;
 const DETAIL_DELAY_MS = 300;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-/**
- * 스케줄 페이지에서 영어자막 영화의 { title, moviePath } 추출 (중복 제거)
- * @returns {{ title: string, moviePath: string }[]}
- */
-async function scrapeSchedulePage() {
-  const res = await fetch(KOFA_SCHEDULE_URL, { headers: FETCH_HEADERS });
-  if (!res.ok) throw new Error(`KOFA 스케줄 페이지 HTTP ${res.status}`);
+const fetchPage = (url) =>
+  fetch(url, { headers: FETCH_HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) });
 
-  const html = await res.text();
-  const $ = cheerio.load(html);
-
-  const seen = new Set();
-  const movies = [];
-
-  $('p.txt-1').each((_, el) => {
-    if ($(el).find('span.cm-icon-screen-E').length === 0) return;
-
-    const anchor = $(el).find('a').first();
-    const title = anchor.text().trim();
-    const href = anchor.attr('href') ?? '';
-
-    if (!title || !href || seen.has(href)) return;
-    seen.add(href);
-    movies.push({ title, moviePath: href });
-  });
-
-  return movies;
+function addMinutes(time, minutes) {
+  const [h, m] = time.split(':').map(Number);
+  const total = h * 60 + m + minutes;
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(Math.floor(total / 60) % 24)}:${pad(total % 60)}`;
 }
 
 /**
- * 영화 상세 페이지에서 영어 제목과 포스터 URL을 수집한다.
- * @param {string} moviePath  예) /movie/PM_010410
- * @returns {{ englishTitle: string, poster: string }}
+ * date가 속한 주(일~토)의 영어자막 회차를 파싱한다.
+ * 구조: section#day-YYYY-MM-DD > article[data-schedule-row]
  */
-async function fetchMovieDetail(moviePath) {
-  const url = `${KOFA_BASE}${moviePath}`;
-  try {
-    const res = await fetch(url, { headers: FETCH_HEADERS });
-    if (!res.ok) return { englishTitle: '', poster: '' };
+async function fetchWeek(date) {
+  const res = await fetchPage(`${KOFA_SCHEDULE_URL}&view=week&date=${date}`);
+  if (!res.ok) throw new Error(`KOFA 스케줄 페이지 HTTP ${res.status}`);
 
-    const html = await res.text();
-    const $ = cheerio.load(html);
-
-    const englishTitle = $('.title-wrap p.txt-2').first().text().trim();
-
-    // thumb-wrap의 background-image에서 포스터 URL 추출
-    let poster = '';
-    const style = $('div.thumb-wrap').first().attr('style') ?? '';
-    const match = style.match(/background-image:url\(['"]?([^'")\s]+)['"]?\)/);
-    if (match) {
-      const src = match[1];
-      poster = src.startsWith('http') ? src : `${KOFA_BASE}${src}`;
-    }
-
-    return { englishTitle, poster };
-  } catch {
-    return { englishTitle: '', poster: '' };
+  const $ = cheerio.load(await res.text());
+  // 상영이 없는 주에도 있는 요소. 없으면 사이트가 개편된 것이므로 0건으로 넘기지 않는다
+  if ($('[data-schedule-results]').length === 0) {
+    throw new Error('KOFA 스케줄 페이지 구조가 바뀌어 파싱할 수 없습니다.');
   }
-}
 
-/**
- * KOFA 시네마테크 스케줄 페이지에서 영어자막 영화의 상영 일정을 파싱한다.
- * dl.list-kofa-calendar-1 구조에서 날짜·상영관·시작시간·상영시간을 수집.
- * @returns {Promise<{ movieTitle: string, date: string, startTime: string, endTime: string, screen: string }[]>}
- */
-export async function scrapeKofaSchedules() {
-  const res = await fetch(KOFA_SCHEDULE_URL, { headers: FETCH_HEADERS });
-  if (!res.ok) throw new Error(`KOFA 스케줄 페이지 HTTP ${res.status}`);
+  const screenings = [];
+  $('section[id^="day-"]').each((_, section) => {
+    const day = $(section).attr('id').slice('day-'.length);
 
-  const html = await res.text();
-  const $ = cheerio.load(html);
+    $(section)
+      .find('article[data-schedule-row]')
+      .each((_, row) => {
+        const $row = $(row);
+        if (!$row.find('.kofa-cinematheque-schedule__tags').text().includes('영어자막')) return;
 
-  const nowKst = new Date(Date.now() + 9 * 60 * 60 * 1000);
-  const currentYear = nowKst.getFullYear();
+        const $link = $row.find('.kofa-cinematheque-schedule__film-title a').first();
+        const title = $link.text().trim();
+        const moviePath = $link.attr('href') ?? '';
+        const startTime = $row.find('.kofa-cinematheque-schedule__time strong').text().trim();
+        if (!title || !moviePath || !/^\d{1,2}:\d{2}$/.test(startTime)) return;
 
-  const schedules = [];
-
-  // 실제 구조:
-  // dl.list-kofa-calendar-1 > dt.txt-month + dd > dl.list-day-1 > dt.txt-day + dd(스케줄)
-  $('dl.list-day-1').each((_, dayDl) => {
-    // 월: 부모 dl.list-kofa-calendar-1 의 dt.txt-month
-    const monthText = $(dayDl)
-      .closest('dl.list-kofa-calendar-1')
-      .find('> dt.txt-month')
-      .first()
-      .text()
-      .trim();
-    const currentMonth = parseInt(monthText.replace('월', ''), 10);
-    if (!currentMonth) return;
-
-    // 일: dl.list-day-1 의 dt.txt-day ("28.토" → 28)
-    const dayText = $(dayDl).find('> dt.txt-day').first().text().trim();
-    const currentDay = parseInt(dayText.split('.')[0], 10);
-    if (!currentDay) return;
-
-    const date = `${currentYear}-${String(currentMonth).padStart(2, '0')}-${String(currentDay).padStart(2, '0')}`;
-
-    $(dayDl)
-      .find('> dd')
-      .each((_, dd) => {
-        const movieTitle = $(dd).find('p.txt-1 a').first().text().trim();
-        if (!movieTitle) return;
-
-        const screen = $(dd).find('li.txt-room').first().text().trim();
-        const startTime = $(dd).find('span.icon-dot').first().text().trim();
-        if (!/^\d{1,2}:\d{2}$/.test(startTime)) return;
-
-        // "러닝타임105분" 형태에서 숫자만 추출
-        const minText = $(dd).find('span.min').first().text().trim();
-        const minMatch = minText.match(/(\d+)분/);
-        const minutes = minMatch ? parseInt(minMatch[1], 10) : 0;
-
-        // 종료 시간 계산
-        const [h, m] = startTime.split(':').map(Number);
-        const totalMin = h * 60 + m + minutes;
-        const endH = Math.floor(totalMin / 60) % 24;
-        const endM = totalMin % 60;
-        const endTime = `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
-
-        schedules.push({ movieTitle, date, startTime, endTime, screen });
+        const runtime = $row.find('.kofa-cinematheque-schedule__metadata').text().match(/(\d+)분/);
+        const $poster = $row.find('img.kofa-cinematheque-schedule__poster');
+        screenings.push({
+          title,
+          moviePath,
+          posters: ($poster.attr('data-image-candidates') ?? $poster.attr('src') ?? '')
+            .split('|')
+            .filter((url) => url.startsWith('http')),
+          date: day,
+          startTime,
+          endTime: addMinutes(startTime, runtime ? parseInt(runtime[1], 10) : 0),
+          screen: $row.find('.kofa-cinematheque-schedule__time span').first().text().trim(),
+        });
       });
   });
+  return screenings;
+}
 
-  return schedules;
+async function fetchEnglishTitle(moviePath) {
+  try {
+    const res = await fetchPage(`${KOFA_BASE}${moviePath}`);
+    if (!res.ok) return '';
+    const $ = cheerio.load(await res.text());
+    return $('.kofa-cinematheque-movie-detail__english-title').first().text().trim();
+  } catch {
+    return '';
+  }
+}
+
+/** 후보 중 실제로 열리는 첫 이미지를 고른다 */
+async function pickPoster(urls) {
+  for (const url of urls) {
+    try {
+      const res = await fetchPage(url);
+      await res.body?.cancel();
+      if (res.ok && res.headers.get('content-type')?.startsWith('image/')) return url;
+    } catch {
+      // 다음 후보 확인
+    }
+  }
+  return '';
 }
 
 /**
- * KOFA 시네마테크 스케줄 페이지에서 영어자막 영화 목록을 수집한다.
- * 스케줄 페이지 파싱 후 상세 페이지에서 영어 제목과 포스터를 추가 수집.
- * @returns {Promise<{ title: string, englishTitle: string, poster: string }[]>}
+ * KOFA 시네마테크의 영어자막 영화와 상영 일정을 수집한다 (기준일이 속한 주 + 다음 주).
+ * @param {string} [baseDate] YYYY-MM-DD, 기본값은 오늘(KST)
+ * @returns {Promise<{
+ *   movies: { title: string, englishTitle: string, poster: string, kofaId: string }[],
+ *   schedules: { movieTitle: string, date: string, startTime: string, endTime: string, screen: string }[],
+ * }>}
  */
-export async function scrapeKofaMovies() {
-  const movies = await scrapeSchedulePage();
-  const results = [];
-  for (const movie of movies) {
-    const { englishTitle, poster } = await fetchMovieDetail(movie.moviePath);
-    const kofaId = movie.moviePath.split('/').pop() ?? '';
-    results.push({ title: movie.title, englishTitle, poster, kofaId });
-    await new Promise((r) => setTimeout(r, DETAIL_DELAY_MS));
+export async function scrapeKofa(
+  baseDate = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10),
+) {
+  const nextWeek = new Date(Date.parse(baseDate) + 7 * DAY_MS).toISOString().slice(0, 10);
+  const screenings = (await Promise.all([fetchWeek(baseDate), fetchWeek(nextWeek)])).flat();
+
+  const movies = [];
+  for (const s of new Map(screenings.map((s) => [s.moviePath, s])).values()) {
+    if (movies.length > 0) await new Promise((r) => setTimeout(r, DETAIL_DELAY_MS));
+    movies.push({
+      title: s.title,
+      englishTitle: await fetchEnglishTitle(s.moviePath),
+      poster: await pickPoster(s.posters),
+      kofaId: s.moviePath.split('/').pop(),
+    });
   }
 
-  return results;
+  const schedules = screenings.map(({ title, date, startTime, endTime, screen }) => ({
+    movieTitle: title,
+    date,
+    startTime,
+    endTime,
+    screen,
+  }));
+
+  return { movies, schedules };
 }
