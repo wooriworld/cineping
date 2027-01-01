@@ -137,9 +137,6 @@
               v-model:hall-type-model="scheduleDialogHallType"
               v-model:theater-keywords-model="scheduleDialogTheaterKeywords"
             />
-            <p v-if="scheduleDialogShowsAllTheaters" class="movies-dialog-notice">
-              선택한 극장에 상영이 없어 전체 극장을 표시합니다.
-            </p>
             <ScheduleList
               :schedules="scheduleDialogFiltered"
               :sort-model="scheduleDialogSort"
@@ -357,13 +354,6 @@ const scheduleDialogTheaterMatches = computed(() =>
 );
 
 // 선택한 극장에 상영이 없으면 빈 화면 대신 전체 극장을 보여준다
-const scheduleDialogShowsAllTheaters = computed(
-  () =>
-    scheduleDialogTheaterKeywords.value.length > 0 &&
-    scheduleDialogTheaterMatches.value.length === 0 &&
-    scheduleDialogCandidates.value.length > 0,
-);
-
 const scheduleDialogFiltered = computed(() =>
   scheduleDialogTheaterMatches.value.length > 0
     ? scheduleDialogTheaterMatches.value
