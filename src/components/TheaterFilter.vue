@@ -77,7 +77,7 @@
       </q-btn-dropdown>
     </div>
 
-    <!-- 즐겨찾는 상영관 (label 로 schedules.theater 부분일치 필터) -->
+    <!-- 즐겨찾는 상영관 (label 로 schedules.theater 부분일치 필터, 복수 선택) -->
     <div class="favorite-theater-inner" role="group" aria-label="즐겨찾는 상영관">
       <div class="favorite-theater-scroll">
         <q-chip
@@ -88,8 +88,8 @@
           icon="place"
           :label="label"
           class="favorite-theater-chip"
-          :class="{ 'favorite-theater-chip--active': theaterKeywordModel === label }"
-          :aria-pressed="theaterKeywordModel === label"
+          :class="{ 'favorite-theater-chip--active': theaterKeywordsModel.includes(label) }"
+          :aria-pressed="theaterKeywordsModel.includes(label)"
           @click="toggleTheaterKeyword(label)"
         />
       </div>
@@ -107,21 +107,25 @@ const props = defineProps<{
   chainModel: string;
   sortModel: SortType;
   hallTypeModel: string;
-  theaterKeywordModel: string | null;
+  theaterKeywordsModel: string[];
 }>();
 
 const emit = defineEmits<{
   'update:chainModel': [value: string];
   'update:sortModel': [value: SortType];
   'update:hallTypeModel': [value: string];
-  'update:theaterKeywordModel': [value: string | null];
+  'update:theaterKeywordsModel': [value: string[]];
 }>();
 
 const FAVORITE_THEATERS = ['영등포', '여의도', '용산', '홍대', '월드타워', '목동', '코엑스'];
 
 // 같은 칩을 다시 누르면 선택 해제
 function toggleTheaterKeyword(label: string) {
-  emit('update:theaterKeywordModel', props.theaterKeywordModel === label ? null : label);
+  const selected = props.theaterKeywordsModel;
+  emit(
+    'update:theaterKeywordsModel',
+    selected.includes(label) ? selected.filter((k) => k !== label) : [...selected, label],
+  );
 }
 
 const CHAINS = [

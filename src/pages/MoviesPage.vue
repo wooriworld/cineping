@@ -135,8 +135,11 @@
               v-model:chain-model="scheduleDialogChain"
               v-model:sort-model="scheduleDialogSort"
               v-model:hall-type-model="scheduleDialogHallType"
-              v-model:theater-keyword-model="scheduleDialogTheaterKeyword"
+              v-model:theater-keywords-model="scheduleDialogTheaterKeywords"
             />
+            <p v-if="scheduleDialogShowsAllTheaters" class="movies-dialog-notice">
+              선택한 극장에 상영이 없어 전체 극장을 표시합니다.
+            </p>
             <ScheduleList
               :schedules="scheduleDialogFiltered"
               :sort-model="scheduleDialogSort"
@@ -289,8 +292,9 @@ const scheduleDialogDate = ref('');
 const scheduleDialogChain = ref('All Theaters');
 const scheduleDialogSort = ref<SortType>('theater');
 const scheduleDialogHallType = ref('All Screens');
-const DEFAULT_THEATER_KEYWORD = '영등포'; // TheaterFilter의 즐겨찾는 상영관 중 하나
-const scheduleDialogTheaterKeyword = ref<string | null>(null);
+// TheaterFilter의 즐겨찾는 상영관 중 기본 선택
+const DEFAULT_THEATER_KEYWORDS = ['영등포', '여의도', '용산', '홍대'];
+const scheduleDialogTheaterKeywords = ref<string[]>([]);
 const scheduleDialogLoading = ref(false);
 const scheduleDialogSchedules = ref<Schedule[]>([]);
 
@@ -329,9 +333,11 @@ const scheduleDialogNewDates = computed<string[]>(() => {
   ];
 });
 
-const scheduleDialogFiltered = computed(() =>
+// 날짜·체인·상영관 조건에 맞는 회차 (극장 버튼 선택은 제외)
+const scheduleDialogCandidates = computed(() =>
   scheduleDialogSchedules.value.filter((s) => {
-    const matchDate = s.date === scheduleDialogDate.value;
+    const matchDate =
+      s.date === scheduleDialogDate.value && (s.date !== today || s.startTime >= nowTimeKST);
     const matchChain =
       scheduleDialogChain.value === 'All Theaters' || s.chain === scheduleDialogChain.value;
     const matchHallType =
@@ -339,11 +345,29 @@ const scheduleDialogFiltered = computed(() =>
       (scheduleDialogHallType.value === 'Premium'
         ? !isRegularHall(s.screenType)
         : isRegularHall(s.screenType));
-    // schedules.theater LIKE '%keyword%'
-    const keyword = scheduleDialogTheaterKeyword.value;
-    const matchTheater = !keyword || s.theater.includes(keyword);
-    return matchDate && matchChain && matchHallType && matchTheater;
+    return matchDate && matchChain && matchHallType;
   }),
+);
+
+// 선택한 극장 중 하나라도 이름에 포함되는 회차
+const scheduleDialogTheaterMatches = computed(() =>
+  scheduleDialogCandidates.value.filter((s) =>
+    scheduleDialogTheaterKeywords.value.some((k) => s.theater.includes(k)),
+  ),
+);
+
+// 선택한 극장에 상영이 없으면 빈 화면 대신 전체 극장을 보여준다
+const scheduleDialogShowsAllTheaters = computed(
+  () =>
+    scheduleDialogTheaterKeywords.value.length > 0 &&
+    scheduleDialogTheaterMatches.value.length === 0 &&
+    scheduleDialogCandidates.value.length > 0,
+);
+
+const scheduleDialogFiltered = computed(() =>
+  scheduleDialogTheaterMatches.value.length > 0
+    ? scheduleDialogTheaterMatches.value
+    : scheduleDialogCandidates.value,
 );
 
 const scheduleDialogReady = ref(false);
@@ -355,7 +379,7 @@ async function openScheduleDialog(movie: Movie) {
   scheduleDialogChain.value = 'All Theaters';
   scheduleDialogSort.value = 'theater';
   scheduleDialogHallType.value = 'All Screens';
-  scheduleDialogTheaterKeyword.value = null;
+  scheduleDialogTheaterKeywords.value = [...DEFAULT_THEATER_KEYWORDS];
   scheduleDialogSchedules.value = [];
   scheduleDialogLoading.value = true;
   scheduleDialog.value = true;
@@ -373,10 +397,6 @@ async function openScheduleDialog(movie: Movie) {
     // 7일 뒤 회차만 있으면 해당하는 탭이 없으므로 선택하지 않는다
     const date = dates.find((d) => d >= today && d <= lastTabDate) ?? '';
     scheduleDialogDate.value = date;
-    // 처음 표시할 날짜에 기본 상영관 회차가 없으면 빈 화면 대신 전체를 보여준다
-    if (upcoming.some((s) => s.date === date && s.theater.includes(DEFAULT_THEATER_KEYWORD))) {
-      scheduleDialogTheaterKeyword.value = DEFAULT_THEATER_KEYWORD;
-    }
   } finally {
     scheduleDialogLoading.value = false;
     scheduleDialogReady.value = true;
