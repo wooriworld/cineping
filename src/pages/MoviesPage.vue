@@ -215,6 +215,9 @@ const schedulesStore = useSchedulesStore();
 
 const today = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
+// 팝업 날짜 탭(오늘부터 7일)의 마지막 날짜
+const lastTabDate = new Date(Date.now() + (9 + 6 * 24) * 60 * 60 * 1000).toISOString().slice(0, 10);
+
 const nowTimeKST = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(11, 16);
 
 function isMovieNew(m: Movie): boolean {
@@ -367,7 +370,8 @@ async function openScheduleDialog(movie: Movie) {
     scheduleDialogSchedules.value = list;
     const upcoming = list.filter((s) => s.date !== today || s.startTime >= nowTimeKST);
     const dates = [...new Set(upcoming.map((s) => s.date))].sort();
-    const date = dates.find((d) => d >= today) ?? '';
+    // 7일 뒤 회차만 있으면 해당하는 탭이 없으므로 선택하지 않는다
+    const date = dates.find((d) => d >= today && d <= lastTabDate) ?? '';
     scheduleDialogDate.value = date;
     // 처음 표시할 날짜에 기본 상영관 회차가 없으면 빈 화면 대신 전체를 보여준다
     if (upcoming.some((s) => s.date === date && s.theater.includes(DEFAULT_THEATER_KEYWORD))) {

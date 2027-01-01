@@ -6,8 +6,10 @@ const PAGE = 1000;
 const CONCURRENCY = 2; // 동시 처리 영화 수 (2 × 7일 = 14 동시 요청)
 const BATCH_DELAY_MS = 1000; // 배치 간 딜레이
 
-// 다른 수집기가 관리하는 상영관. 영어자막 스케줄은 해당 수집기만 삭제한다
-const OTHER_SOURCE_THEATERS = ['KOFA 시네마테크', '에무시네마'];
+// 네이버에 없는 상영관. 모든 회차를 KOFA 수집기가 관리한다
+const KOFA_THEATER = 'KOFA 시네마테크';
+// 영어자막 회차만 에무시네마 수집기가 관리한다
+const EMU_THEATER = '에무시네마';
 // sourceId가 네이버 영화 코드가 아닌 출처
 const OTHER_SOURCES = ['KOFA', 'EMUCINE'];
 
@@ -48,7 +50,8 @@ export function diffSchedules(existing, scraped, failedDates) {
       (s) =>
         !scrapedMap.has(scheduleKey(s)) &&
         !failedDates.includes(s.date) &&
-        !(s.hasEnglishSubtitle && OTHER_SOURCE_THEATERS.includes(s.theater)),
+        s.theater !== KOFA_THEATER &&
+        !(s.hasEnglishSubtitle && s.theater === EMU_THEATER),
     )
     .map((s) => s.id);
 

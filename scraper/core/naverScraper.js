@@ -19,7 +19,7 @@ export async function planNaverMovies(existing) {
   const existingByTitle = new Map(existing.map((m) => [m.title, m]));
   const targets = listed.filter((m) => {
     const ex = existingByTitle.get(m.title);
-    return !ex?.englishTitle || !ex?.sourceId;
+    return !ex?.englishTitle || !ex?.sourceId || ex.source === 'KOFA';
   });
 
   const details = new Map();
@@ -50,6 +50,11 @@ export async function planNaverMovies(existing) {
       const patch = {};
       if (!ex.englishTitle && englishTitle) patch.englishTitle = englishTitle;
       if (!ex.sourceId && sourceId) patch.sourceId = sourceId;
+      // KOFA에서 먼저 등록된 영화가 일반 극장에 걸리면 네이버 스케줄도 받도록 전환
+      if (ex.source === 'KOFA' && sourceId && !naverIds.has(sourceId)) {
+        Object.assign(patch, { source: 'NAVER', sourceId, releaseDate: movie.releaseDate });
+        if (movie.poster) patch.poster = movie.poster;
+      }
       if (Object.keys(patch).length > 0) toUpdate.push({ id: ex.id, title: ex.title, patch });
       continue;
     }

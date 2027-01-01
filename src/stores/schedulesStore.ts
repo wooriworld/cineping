@@ -48,13 +48,11 @@ export const useSchedulesStore = defineStore('schedulesStore', () => {
   async function fetchEngScheduleMovieIds() {
     try {
       const kstToday = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
-      const in7days = new Date(Date.now() + 9 * 60 * 60 * 1000 + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
       const { data, error: err } = await supabase
         .from('schedules')
         .select('movieId')
         .eq('hasEnglishSubtitle', true)
-        .gte('date', kstToday)
-        .lte('date', in7days);
+        .gte('date', kstToday);
       if (err) throw new Error(err.message);
       engScheduleMovieIds.value = new Set((data ?? []).map((r) => r.movieId));
     } catch (e) {
