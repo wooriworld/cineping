@@ -86,6 +86,11 @@
       <p class="movies-footer-copyright">© 2026 cineping. All rights reserved.</p>
     </div>
 
+    <!-- 맨 위로 버튼 (조금 내리면 나타남) -->
+    <q-page-scroller position="bottom-right" :scroll-offset="300" :offset="[16, 16]">
+      <q-btn fab-mini icon="keyboard_arrow_up" color="deep-purple" aria-label="맨 위로" />
+    </q-page-scroller>
+
     <!-- 스케줄 조회 팝업 -->
     <q-dialog v-model="scheduleDialog" maximized>
       <q-card class="column no-wrap">
