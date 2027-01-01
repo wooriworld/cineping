@@ -79,9 +79,7 @@
             <q-badge
               v-if="
                 schedulesStore.newScheduleMovieIds.has(props.row.id) &&
-                new Date(new Date(props.row.createdAt).getTime() + 9 * 60 * 60 * 1000)
-                  .toISOString()
-                  .slice(0, 10) < today
+                (props.row.createdAt ?? '').slice(0, 10) < today
               "
               color="teal"
               label="UPDATE"
