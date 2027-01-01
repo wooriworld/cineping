@@ -69,9 +69,7 @@
       <div v-else class="movies-empty">
         <p>
           {{
-            selectedBadge
-              ? '선택한 뱃지에 해당하는 영화가 없습니다.'
-              : '표시할 영화가 없습니다.'
+            selectedBadge ? '선택한 뱃지에 해당하는 영화가 없습니다.' : '표시할 영화가 없습니다.'
           }}
         </p>
       </div>
@@ -168,7 +166,7 @@ const store = useMoviesStore();
 const { selectedBadge } = useMoviesFilter();
 
 useMeta({
-  title: 'Find English Subtitled Movies in Seoul | cineping',
+  title: 'cineping',
   meta: {
     description: {
       name: 'description',
@@ -332,8 +330,7 @@ const scheduleDialogFiltered = computed(() =>
   scheduleDialogSchedules.value.filter((s) => {
     const matchDate = s.date === scheduleDialogDate.value;
     const matchChain =
-      scheduleDialogChain.value === 'All Theaters' ||
-      s.chain === scheduleDialogChain.value;
+      scheduleDialogChain.value === 'All Theaters' || s.chain === scheduleDialogChain.value;
     const matchHallType =
       scheduleDialogHallType.value === 'All Screens' ||
       (scheduleDialogHallType.value === 'Premium'
