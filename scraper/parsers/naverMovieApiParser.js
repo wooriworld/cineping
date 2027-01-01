@@ -131,25 +131,31 @@ export async function fetchMovieList() {
 }
 
 /**
- * 영화 상세 검색 페이지의 내장 JSON에서 영어 제목과 영화 코드를 추출한다.
+ * 영화 상세 검색 페이지에서 영어 제목·영화 코드·포스터를 추출한다.
+ * os를 모르면 제목만으로 검색한다 (에무시네마 등 네이버 목록에 없는 영화).
  * 스케줄 API는 os가 아닌 영화 코드(sourceId)로만 조회된다.
- * @returns {Promise<{ sourceId: string, englishTitle: string }>}
+ * @returns {Promise<{ sourceId: string, englishTitle: string, poster: string }>}
  */
 export function fetchMovieDetail({ os, title }) {
   const params = new URLSearchParams({
     where: 'nexearch',
     sm: 'tab_etc',
     pkid: '68',
-    os,
     qvt: '0',
     query: title,
   });
+  if (os) params.set('os', os);
   return fetchWithRetry(`${SEARCH_URL}?${params}`, (html) => {
     const sourceId =
       html.match(/data-did="MOVIE"[^>]*data-cid="(\d+)"/)?.[1] ??
       html.match(/"movieCode":"(\d+)"/)?.[1] ??
       '';
     const candidate = parseJsonString(html.match(/"titleEn":"((?:[^"\\]|\\.)*)"/)?.[1] ?? '');
-    return { sourceId, englishTitle: /[a-zA-Z]/.test(candidate) ? candidate : '' };
+    const posterSrc = cheerio.load(html)('img[alt="포스터"]').first().attr('src') ?? '';
+    return {
+      sourceId,
+      englishTitle: /[a-zA-Z]/.test(candidate) ? candidate : '',
+      poster: posterSrc.startsWith('http') ? posterSrc : '',
+    };
   });
 }

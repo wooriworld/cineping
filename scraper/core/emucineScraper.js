@@ -1,37 +1,22 @@
-import * as cheerio from 'cheerio';
 import { scrapeEmucineSchedules } from '../parsers/emucineParser.js';
+import { fetchMovieDetail } from '../parsers/naverMovieApiParser.js';
 
 const LOG = '[에무시네마 수집]';
 const EMU_THEATER = '에무시네마';
 const EMU_BOOKING_URL =
   'https://www.dtryx.com/reserve/movie.do?cgid=FE8EF4D2-F22D-4802-A39A-D58F23A29C1E&CinemaCd=000069';
 
-const NAVER_SEARCH_HEADERS = {
-  'Accept-Language': 'ko-KR,ko;q=0.9',
-  'User-Agent':
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-  Accept: 'text/html,application/xhtml+xml',
-  Referer: 'https://www.naver.com/',
-};
-
+/** 네이버에서 영어 제목과 포스터를 찾는다. 실패해도 수집은 계속한다 */
 async function fetchNaverMovieInfo(title) {
-  const params = new URLSearchParams({ where: 'nexearch', pkid: '68', query: title });
   try {
-    const res = await fetch(`https://search.naver.com/search.naver?${params}`, {
-      headers: NAVER_SEARCH_HEADERS,
-    });
-    if (!res.ok) return { englishTitle: '', poster: '' };
-    const html = await res.text();
-    const $ = cheerio.load(html);
-    const txts = $('.sub_title .txt');
-    const candidate = txts.length >= 2 ? $(txts[1]).text().trim() : '';
-    const englishTitle = /[a-zA-Z]/.test(candidate) ? candidate : '';
-    const poster = $('a.thumb._item img._img').first().attr('src') ?? '';
+    const { englishTitle, poster } = await fetchMovieDetail({ title });
     return { englishTitle, poster };
-  } catch {
+  } catch (err) {
+    console.error(`  [네이버 조회 실패] ${title}: ${err.message}`);
     return { englishTitle: '', poster: '' };
   }
 }
+
 const CHUNK = 100;
 
 function levenshtein(a, b) {
